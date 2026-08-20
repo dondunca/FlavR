@@ -1,12 +1,49 @@
 # Deploying to Vercel
 
-Roughly 20 minutes. The one non-obvious step is **seeding** — ingestion cannot
-run inside a serverless request, so you seed from your machine against the
-production database.
+There are two ways to run this in production, and the right one depends on
+whether you need writes to survive.
+
+| | **Snapshot (no database)** | **Postgres** |
+|---|---|---|
+| Setup | none — it is the default on Vercel | provision a database, seed it |
+| Corpus | `data/snapshot.json`, committed | live tables |
+| Feedback / taste graph / spins | **lost when the instance recycles** | persisted |
+| Live API ingestion | no — regenerate the snapshot locally | yes |
+| Cold start | ~20 ms | connection + query |
+
+Start on the snapshot to get a URL today. Move to Postgres when you wire up
+real Google / Yelp / Reddit data, or the moment you care about feedback.
 
 ---
 
-## 1. A Postgres database
+## Option A — snapshot, no database
+
+Nothing to configure. With no `DATABASE_URL` set, a Vercel deployment selects
+the in-memory store and hydrates it from the committed snapshot.
+
+```bash
+npx vercel deploy --temporary   # anonymous, claimable, expires in 60 min
+npx vercel --prod               # once logged in
+```
+
+Regenerate the corpus after changing seed data, scoring weights, or adapters:
+
+```bash
+npm run snapshot   # writes data/snapshot.json — commit it, then redeploy
+```
+
+Preview that exact configuration locally with `npm run dev:memory`.
+
+**The tradeoff, stated plainly:** writes live in one instance's memory. Two
+visitors can land on two instances and not share state, and everything resets
+when an instance recycles. Fine for a demo or a link you are showing people;
+not fine for anything that needs to remember a user.
+
+---
+
+## Option B — Postgres
+
+### 1. A database
 
 Vercel's filesystem is read-only and ephemeral, so the SQLite default cannot be
 used in production. Any Postgres works.
@@ -31,7 +68,7 @@ column at startup and switches to `ST_DWithin` on its own.
 
 ---
 
-## 2. Environment variables
+### 2. Environment variables
 
 In Vercel → Settings → Environment Variables. The first two are required.
 
@@ -55,7 +92,7 @@ openssl rand -hex 32
 
 ---
 
-## 3. Deploy
+### 3. Deploy
 
 ```bash
 npx vercel          # preview
@@ -66,7 +103,7 @@ Or connect the repo in the Vercel dashboard and push.
 
 ---
 
-## 4. Seed the corpus
+### 4. Seed the corpus
 
 **This is the step people miss.** A fresh deployment has an empty database, and
 the app will tell you so rather than trying to fill it mid-request — a full
