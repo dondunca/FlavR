@@ -59,6 +59,16 @@ export interface ScoreBreakdown {
   rawScore: number
   /** Published score: `rawScore` mapped through the calibration curve. */
   rouletteScore: number
+  /**
+   * Share of the weight model that had evidence behind it, 0–1.
+   *
+   * 1 means every component was scoreable. Below that, components were dropped
+   * for want of a configured source and the remaining weights were
+   * renormalised — the score is still on a 0–100 scale, but it rests on less.
+   * Surfaced so the UI can qualify a number rather than implying a confidence
+   * the evidence does not support.
+   */
+  evidenceCoverage: number
   computedAt: string
 }
 

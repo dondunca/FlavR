@@ -275,3 +275,74 @@ describe('Explainability', () => {
     }
   })
 })
+
+/**
+ * Evidence-aware weighting.
+ *
+ * Found by running the pipeline against live Google data with no Reddit or
+ * editorial key: the best restaurant in Soho scored 40/100, because 25 of the
+ * 100 points were unreachable rather than unearned. The score has to describe
+ * the restaurant, not our API configuration.
+ */
+describe('Scoring with only some sources configured', () => {
+  const onlyGoogle = () =>
+    scoreFixture(
+      makeRestaurant({ signals: { google: google() } }),
+      makeIntelligence({ localLoveScore: 0, editorialScore: 0 }),
+      [100, 200, 400, 800, 1600],
+      0.3,
+      ['google'],
+    )
+
+  const everything = () =>
+    scoreFixture(makeRestaurant({ signals: { google: google() } }), makeIntelligence())
+
+  it('drops components no configured source can evidence', () => {
+    const keys = onlyGoogle().components.map((c) => c.key)
+    expect(keys).not.toContain('local_love')
+    expect(keys).not.toContain('editorial')
+    expect(keys).toContain('food_quality')
+  })
+
+  it('renormalises so the score still spans 0-100', () => {
+    const score = onlyGoogle()
+    const weightInPlay = score.components.reduce((a, c) => a + c.weight, 0)
+    const summed = score.components.reduce((a, c) => a + c.contribution, 0)
+
+    expect(weightInPlay).toBeLessThan(100)
+    expect(score.baseScore).toBeCloseTo((summed * 100) / weightInPlay, 1)
+    expect(score.baseScore).toBeGreaterThan(summed)
+  })
+
+  it('reports how much of the model had evidence behind it', () => {
+    expect(onlyGoogle().evidenceCoverage).toBeLessThan(1)
+    expect(everything().evidenceCoverage).toBe(1)
+  })
+
+  it('changes nothing when every source is configured', () => {
+    const score = everything()
+    const summed = score.components.reduce((a, c) => a + c.contribution, 0)
+    expect(score.components).toHaveLength(7)
+    expect(score.baseScore).toBeCloseTo(summed, 1)
+  })
+
+  /**
+   * The distinction that makes this safe. A configured source that simply has
+   * nothing to say about a restaurant is real evidence of obscurity and must
+   * still cost points — otherwise dropping components would quietly reward
+   * being unknown, which is the bias this engine exists to fight.
+   */
+  it('counts a live source that found nothing as a genuine zero', () => {
+    const silent = scoreFixture(
+      makeRestaurant({ signals: { google: google() } }),
+      makeIntelligence({ localLoveScore: 0 }),
+      [100, 200, 400, 800, 1600],
+      0.3,
+      ['google', 'reddit'],
+    )
+
+    expect(silent.components.map((c) => c.key)).toContain('local_love')
+    expect(silent.components.find((c) => c.key === 'local_love')!.raw).toBe(0)
+    expect(silent.baseScore).toBeLessThan(onlyGoogle().baseScore)
+  })
+})

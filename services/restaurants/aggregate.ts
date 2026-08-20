@@ -142,6 +142,11 @@ export async function ingest(
   const enrichLimit = options.enrichLimit ?? config.ingest.enrichLimit()
   let budgetExhausted = false
 
+  // Which adapters hold real credentials. The scorer needs this to distinguish
+  // a source that found nothing from one we never asked — see `ScoreContext`.
+  const all = [...DISCOVERY, ...ENRICHMENT]
+  const liveSources = all.filter((s) => s.isLive()).map((s) => s.name)
+
   // 1. Discovery — cheap field mask, tiled across the area. Fan out tolerating
   //    per-source failure: one dead API must not take the whole search down.
   const searches = await Promise.allSettled(
@@ -245,6 +250,7 @@ export async function ingest(
         intelligence,
         neighbourhoodReviewCounts,
         touristIndex: neighbourhood?.touristIndex ?? 0.3,
+        liveSources,
       },
       weights,
     )
@@ -255,13 +261,12 @@ export async function ingest(
     scored++
   }
 
-  const all = [...DISCOVERY, ...ENRICHMENT]
   return {
     sourceRecords: records.length,
     resolvedRestaurants: restaurants.length,
     enriched,
     scored,
-    liveSources: all.filter((s) => s.isLive()).map((s) => s.name),
+    liveSources,
     mockSources: all.filter((s) => !s.isLive()).map((s) => s.name),
     requests: budget.stats,
     budgetExhausted,

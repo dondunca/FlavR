@@ -130,6 +130,10 @@ create table restaurant_scores (
   base_score       double precision not null,
   -- Unclamped: legitimately negative for heavily-penalised restaurants.
   raw_score        double precision not null default 0,
+  -- Share of the weight model that had evidence behind it. 1 = every component
+  -- scoreable; lower means components were dropped for want of a configured
+  -- source and the remaining weights renormalised.
+  evidence_coverage double precision not null default 1,
   components       jsonb not null,
   penalties        jsonb not null,
   computed_at      timestamptz not null default now(),

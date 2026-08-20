@@ -5,6 +5,7 @@ import type {
   PriceLevel,
   Restaurant,
   RestaurantIntelligence,
+  SourceName,
   Vibe,
 } from '@/services/restaurants/types'
 import { scoreRestaurant } from '@/services/scoring/restaurantScore'
@@ -83,6 +84,7 @@ export function makeCandidate(
       rawScore: rouletteScore,
       penalties: [],
       rouletteScore,
+      evidenceCoverage: 1,
       computedAt: new Date().toISOString(),
     },
     distanceMeters: 400,
@@ -95,12 +97,14 @@ export function scoreFixture(
   intelligence: RestaurantIntelligence,
   neighbourhoodReviewCounts: number[] = [100, 200, 400, 800, 1600],
   touristIndex = 0.3,
+  liveSources?: SourceName[],
 ) {
   return scoreRestaurant({
     restaurant,
     intelligence,
     neighbourhoodReviewCounts,
     touristIndex,
+    liveSources,
     now: new Date('2026-08-12T12:00:00Z'),
   })
 }

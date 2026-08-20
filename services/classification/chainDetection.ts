@@ -43,10 +43,93 @@ const KNOWN_CHAINS: Record<string, ChainTier> = {
   garfunkels: 'national_chain', 'bella italia': 'national_chain', dishoom: 'national_chain',
   'giraffe': 'national_chain', 'yo sushi': 'national_chain', 'las iguanas': 'national_chain',
   'turtle bay': 'national_chain', 'the ivy': 'national_chain', 'browns': 'national_chain',
+  gails: 'national_chain', 'rosas thai': 'national_chain', 'pizza pilgrims': 'national_chain',
+  'burger & lobster': 'national_chain', 'sushi samba': 'national_chain',
+  'hard rock': 'global_chain',
+  'the breakfast club': 'national_chain', 'comptoir libanais': 'national_chain',
+  tortilla: 'national_chain', meatliquor: 'national_chain', 'meat liquor': 'national_chain',
+  'the alchemist': 'national_chain', 'big easy': 'national_chain', 'banana tree': 'national_chain',
+  'thai square': 'national_chain', 'sticks n sushi': 'national_chain',
+  // Global operators with a London presence that the UK-centric list missed.
+  // Every one of these was classified "independent" on the first live ingest.
+  haidilao: 'global_chain', 'din tai fung': 'global_chain', wingstop: 'global_chain',
+  popeyes: 'global_chain', jollibee: 'global_chain', eggslut: 'global_chain',
+  "dave's hot chicken": 'global_chain', 'shake shack': 'global_chain',
+  spudbros: 'national_chain',
   // Regional (London-scale multi-site operators)
   'flat iron': 'regional_chain', homeslice: 'regional_chain', 'granger': 'regional_chain',
   'balthazar': 'regional_chain', 'german gymnasium': 'regional_chain',
   'busaba': 'regional_chain', 'ping pong': 'regional_chain', 'patty and bun': 'regional_chain',
+  'yard sale pizza': 'regional_chain', crosstown: 'regional_chain', 'farmer j': 'regional_chain',
+  'zia lucia': 'regional_chain',
+}
+
+/**
+ * Multi-site operators whose restaurants each trade under a different name.
+ *
+ * Branch counting is structurally blind to these. "Circolo Popolare" and "Ave
+ * Mario" share an owner, a supply chain, a design language and a marketing
+ * playbook — but not one character of name, so no amount of corpus analysis
+ * will ever link them. Only a curated mapping can.
+ *
+ * They matter more than ordinary chains, not less: the whole point of the
+ * model is that the diner cannot tell. Someone who would never book a Pizza
+ * Express walks into a 41,000-review Big Mamma room believing they have found
+ * something one-off. That is exactly the confusion this product exists to
+ * clear up, so the group is named in the evidence rather than silently scored.
+ */
+const RESTAURANT_GROUPS: Record<string, { group: string; tier: ChainTier }> = {
+  'circolo popolare': { group: 'Big Mamma Group', tier: 'regional_chain' },
+  'ave mario': { group: 'Big Mamma Group', tier: 'regional_chain' },
+  jacuzzi: { group: 'Big Mamma Group', tier: 'regional_chain' },
+  carlotta: { group: 'Big Mamma Group', tier: 'regional_chain' },
+  'la bellezza': { group: 'Big Mamma Group', tier: 'regional_chain' },
+}
+
+/**
+ * The registry, compiled once with its needles run through the same normaliser
+ * the restaurant names get.
+ *
+ * This is load-bearing, and its absence was a silent bug. `normalizeName`
+ * strips category words — "the", "cafe", "kitchen", "restaurant", "bar",
+ * "london" — so "Hard Rock Cafe" arrives as "hard rock" and could never match
+ * a raw needle of "hard rock cafe". Three entries were dead on arrival for
+ * exactly this reason: "hard rock cafe", "the ivy", and "gourmet burger
+ * kitchen". Normalising both sides means an entry can be written the way the
+ * restaurant actually spells itself.
+ */
+const REGISTRY: {
+  needle: string[]
+  label: string
+  group?: string
+  tier: ChainTier
+}[] = [
+  ...Object.entries(RESTAURANT_GROUPS).map(([label, { group, tier }]) => ({
+    needle: normalizeName(label).split(' ').filter(Boolean),
+    label,
+    group,
+    tier,
+  })),
+  ...Object.entries(KNOWN_CHAINS).map(([label, tier]) => ({
+    needle: normalizeName(label).split(' ').filter(Boolean),
+    label,
+    tier,
+  })),
+].filter((e) => e.needle.length > 0)
+
+/**
+ * Whole-token phrase match rather than substring.
+ *
+ * `includes` on raw strings would let "byron" fire on "Byronic Cafe" and
+ * "leon" on "Leonardo's" — a false positive here costs a genuine independent
+ * 30 points, which the registry comment rightly calls the expensive error.
+ */
+function matchesOperator(haystack: string, needle: string[]): boolean {
+  const tokens = haystack.split(' ').filter(Boolean)
+  for (let i = 0; i + needle.length <= tokens.length; i++) {
+    if (needle.every((t, j) => tokens[i + j] === t)) return true
+  }
+  return false
 }
 
 /** Neighbourhood and district suffixes that mark a branch rather than a single site. */
@@ -154,14 +237,18 @@ export function classifyChain(params: {
   const normalized = normalizeName(name)
   const base = baseName(name)
 
-  // 1. Known operator.
+  // 1. Known operator, or a known multi-brand group.
   let knownTier: ChainTier | null = null
-  for (const [needle, tier] of Object.entries(KNOWN_CHAINS)) {
-    if (normalized.includes(needle) || base.includes(needle)) {
-      knownTier = tier
-      evidence.push(`Matches known chain operator "${needle}"`)
-      break
-    }
+
+  for (const { needle, label, group, tier } of REGISTRY) {
+    if (!matchesOperator(normalized, needle) && !matchesOperator(base, needle)) continue
+    knownTier = tier
+    evidence.push(
+      group
+        ? `Trades under a different name but belongs to the ${group}`
+        : `Matches known chain operator "${label}"`,
+    )
+    break
   }
 
   // 2. Branch count in the corpus.

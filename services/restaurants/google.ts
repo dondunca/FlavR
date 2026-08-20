@@ -1,6 +1,6 @@
 import { googleFor } from '@/data/seed/generate'
 import { config } from '../config'
-import { tileArea } from '../geo'
+import { haversine, tileArea } from '../geo'
 import { BudgetExceededError, RequestBudget, pricedFetch } from '../http/budget'
 import { entriesNear } from './mockCorpus'
 import type {
@@ -83,6 +83,48 @@ const DETAIL_FIELD_MASK = [
  */
 const TILE_RADIUS_M = 700
 
+/**
+ * Places that carry the `restaurant` type without being somewhere you would
+ * be sent to eat.
+ *
+ * `includedTypes: ['restaurant']` is not the filter it looks like: Google tags
+ * anything with a dining room, so the first live ingest returned a members'
+ * club as the single highest-scoring result, plus two five-star hotels and a
+ * Marks & Spencer food hall. `primaryType` is the field that discriminates —
+ * a hotel with a famous restaurant inside it is still primarily a hotel.
+ *
+ * Excluding rather than accept-listing is deliberate. Google keeps extending
+ * its cuisine vocabulary, and an accept-list would silently drop each new type
+ * as it appeared; an exclusion list lets unknown types through by default,
+ * which is the right way to be wrong here.
+ */
+const NOT_EATING_OUT = new Set([
+  'hotel', 'lodging', 'resort_hotel', 'extended_stay_hotel', 'bed_and_breakfast',
+  'motel', 'guest_house', 'inn', 'hostel', 'campground',
+  'supermarket', 'grocery_store', 'convenience_store', 'department_store',
+  'shopping_mall', 'discount_store', 'warehouse_store', 'liquor_store',
+  'gas_station', 'movie_theater', 'night_club', 'casino', 'stadium', 'arena',
+  'bowling_alley', 'amusement_park', 'museum', 'aquarium', 'zoo', 'park',
+  'tourist_attraction', 'hospital', 'school', 'university', 'corporate_office',
+  'gym', 'fitness_center', 'spa', 'banquet_hall', 'event_venue', 'wedding_venue',
+  'community_center', 'funeral_home', 'airport', 'train_station', 'subway_station',
+  'bus_station', 'transit_station', 'golf_course', 'country_club',
+])
+
+export function isEatingOut(p: { primaryType?: string; types?: string[] }): boolean {
+  // Not every place has a primaryType — the Union Jack Club, a members' club
+  // with rooms near Waterloo, comes back without one and outscored every
+  // restaurant in London on the first filtered ingest. Google orders `types`
+  // by significance, so the first entry is the same judgement by another name;
+  // that club leads with `hotel,lodging`.
+  const primary = p.primaryType ?? p.types?.[0]
+
+  // Still nothing to go on: the place matched `includedTypes: ['restaurant']`,
+  // so keep it rather than discard a real restaurant over an absent field.
+  if (!primary) return true
+  return !NOT_EATING_OUT.has(primary)
+}
+
 /** Google's coarse type vocabulary mapped onto our cuisine list. */
 const TYPE_TO_CUISINE: Record<string, Cuisine> = {
   italian_restaurant: 'italian',
@@ -125,6 +167,8 @@ interface GooglePlace {
   userRatingCount?: number
   priceLevel?: string
   types?: string[]
+  /** Google's single best category for the place — see `isEatingOut`. */
+  primaryType?: string
   nationalPhoneNumber?: string
   websiteUri?: string
   regularOpeningHours?: {
@@ -221,6 +265,7 @@ function toSourceRestaurant(p: GooglePlace): SourceRestaurant | null {
     .map((t) => TYPE_TO_CUISINE[t])
     .filter((c): c is Cuisine => Boolean(c))
 
+
   return {
     source: 'google',
     sourceId: p.id,
@@ -315,8 +360,23 @@ export const googleSource: RestaurantSourceAdapter = {
       // Tiles overlap deliberately, so the same place appears repeatedly.
       for (const place of places) {
         if (byPlaceId.has(place.id)) continue
+        if (!isEatingOut(place)) continue
         const converted = toSourceRestaurant(place)
-        if (converted) byPlaceId.set(place.id, converted)
+        if (!converted) continue
+
+        // Tiles deliberately over-cover — a tile is kept when its circle
+        // merely intersects the requested area, and it then searches its own
+        // full radius outward. A 1.2km request therefore reaches about 2.6km,
+        // which is right for coverage and wrong for results: it was pulling
+        // Waterloo into a search centred on Soho. Clip to what was asked for.
+        if (
+          Number.isFinite(area.radiusMeters) &&
+          haversine(area, { lat: converted.lat, lng: converted.lng }) > area.radiusMeters
+        ) {
+          continue
+        }
+
+        byPlaceId.set(place.id, converted)
       }
     }
 

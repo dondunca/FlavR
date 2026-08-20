@@ -6,6 +6,7 @@ import {
   resolveEntities,
 } from '@/services/resolution/entityResolution'
 import { baseName, classifyChain, countBranches } from '@/services/classification/chainDetection'
+import { isEatingOut } from '@/services/restaurants/google'
 import type { SourceName, SourceRestaurant } from '@/services/restaurants/types'
 
 function record(
@@ -184,5 +185,70 @@ describe('Chain classification', () => {
     const corpus = ['Kiln', 'Barrafina Soho', 'Barrafina Covent Garden']
     expect(countBranches('Barrafina Soho', corpus)).toBe(2)
     expect(countBranches('Kiln', corpus)).toBe(1)
+  })
+})
+
+/**
+ * Regressions found by pointing the pipeline at live Google data for the first
+ * time. Every restaurant below came back classified "independent" on that run,
+ * including a global hotpot chain with well over a thousand sites.
+ */
+describe('Chain classification against real London operators', () => {
+  it('catches global operators the UK-centric list missed', () => {
+    expect(classifyChain({ name: 'Haidilao Hot Pot London Piccadilly' }).tier).toBe('global_chain')
+    expect(classifyChain({ name: 'Din Tai Fung Covent Garden' }).tier).toBe('global_chain')
+  })
+
+  it('catches national chains that read as bakeries or neighbourhood cafes', () => {
+    expect(classifyChain({ name: "GAIL's Bakery Marylebone" }).tier).toBe('national_chain')
+    expect(classifyChain({ name: "Rosa's Thai Soho" }).tier).toBe('national_chain')
+  })
+
+  /**
+   * The case branch counting structurally cannot reach: one operator, many
+   * brand names, so no shared name stem exists for the corpus to count.
+   */
+  it('links multi-brand group restaurants that share no name', () => {
+    const corpusNames = ['Circolo Popolare', 'Ave Mario']
+    const circolo = classifyChain({ name: 'Circolo Popolare', corpusNames })
+    const mario = classifyChain({ name: 'Ave Mario', corpusNames })
+
+    expect(circolo.tier).toBe('regional_chain')
+    expect(mario.tier).toBe('regional_chain')
+    expect(circolo.evidence.join(' ')).toContain('Big Mamma Group')
+  })
+
+  it('still leaves genuine independents alone', () => {
+    for (const name of ['Naroon Fitzrovia', 'Kibele Restaurant', 'The Jackalope', 'Abuelo']) {
+      expect(classifyChain({ name, corpusNames: [name] }).tier, name).toBe('independent')
+    }
+  })
+})
+
+/**
+ * Google's `includedTypes: ['restaurant']` admits anything with a dining
+ * room. On the first live ingest that put a members' club at the top of the
+ * corpus, alongside two hotels and a supermarket food hall.
+ */
+describe('Filtering Google results down to places you eat at', () => {
+  it('rejects venues whose primary business is not a restaurant', () => {
+    for (const primaryType of ['hotel', 'supermarket', 'movie_theater', 'lodging', 'gym']) {
+      expect(isEatingOut({ primaryType }), primaryType).toBe(false)
+    }
+  })
+
+  it('keeps restaurants, pubs and every cuisine subtype', () => {
+    for (const primaryType of [
+      'restaurant', 'japanese_restaurant', 'pub', 'steak_house',
+      'seafood_restaurant', 'brunch_restaurant', 'cafe', 'bar_and_grill',
+    ]) {
+      expect(isEatingOut({ primaryType }), primaryType).toBe(true)
+    }
+  })
+
+  /** Google keeps adding cuisine types; unknown ones must not be dropped. */
+  it('lets an unrecognised type through rather than silently dropping it', () => {
+    expect(isEatingOut({ primaryType: 'birria_restaurant' })).toBe(true)
+    expect(isEatingOut({})).toBe(true)
   })
 })

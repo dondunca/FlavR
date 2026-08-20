@@ -1,4 +1,4 @@
-import type { Restaurant, RestaurantIntelligence } from '../restaurants/types'
+import type { Restaurant, RestaurantIntelligence, SourceName } from '../restaurants/types'
 import {
   PLATFORM_PRIOR_MEAN,
   balancePlatforms,
@@ -14,6 +14,7 @@ import {
 } from './safeguards'
 import type {
   AppliedPenalty,
+  ComponentKey,
   ScoreBreakdown,
   ScoreComponent,
   SignalInfluence,
@@ -89,7 +90,33 @@ export interface ScoreContext {
   neighbourhoodReviewCounts: number[]
   /** 0–1 tourist density of the neighbourhood. */
   touristIndex: number
+  /**
+   * Which adapters are configured with real credentials.
+   *
+   * Defaults to all of them, which is right for the demo corpus — every mock
+   * adapter can speak about every seeded restaurant. Pass the real list when
+   * any source is live, so the scorer can tell "we have no way of knowing"
+   * apart from "we looked and found nothing".
+   */
+  liveSources?: SourceName[]
   now?: Date
+}
+
+/**
+ * Which sources each component needs before its score means anything.
+ *
+ * `independence` is absent deliberately: it runs off the chain classifier and
+ * neighbourhood-relative volume, both of which we compute ourselves, so it is
+ * always scoreable.
+ */
+const ALL_SOURCES: SourceName[] = ['google', 'yelp', 'reddit', 'editorial']
+
+const COMPONENT_EVIDENCE: Partial<Record<ComponentKey, SourceName[]>> = {
+  food_quality: ['google', 'yelp'],
+  local_love: ['reddit'],
+  momentum: ['google', 'yelp'],
+  value: ['google', 'yelp'],
+  editorial: ['editorial'],
 }
 
 export function scoreRestaurant(
@@ -102,12 +129,40 @@ export function scoreRestaurant(
 
   const age = newRestaurantProtection(restaurant.openedAt, now)
 
+  /**
+   * A source counts as evidence if it is configured for real, or if it
+   * actually returned something about this restaurant.
+   *
+   * Both halves matter. Without the first, a live Reddit that has simply never
+   * discussed a restaurant would be dropped from the denominator, quietly
+   * promoting obscure places for being obscure — absence of evidence read as
+   * evidence of absence, which is the exact bias this engine exists to fight.
+   * Without the second, a demo-corpus run would score every restaurant on
+   * Google alone and throw away the mock Reddit and editorial signal.
+   */
+  const live = ctx.liveSources ?? ALL_SOURCES
+  const hasEvidence = (name: SourceName): boolean =>
+    live.includes(name) || restaurant.signals[name] != null
+
+  const scoreable = (key: ComponentKey): boolean => {
+    const needed = COMPONENT_EVIDENCE[key]
+    return !needed || needed.some(hasEvidence)
+  }
+
   const components: ScoreComponent[] = []
   const add = (
     key: keyof typeof COMPONENT_LABELS,
     raw: number,
     explanation: string,
   ) => {
+    // Components we cannot evidence are omitted entirely rather than scored
+    // zero, and the weights are renormalised over what is left. Scoring them
+    // zero would make every restaurant look mediocre whenever a key is
+    // missing — which is precisely what a Google-only ingest produced: a
+    // corpus whose best restaurant read 40/100 because 25 of the 100 points
+    // were unreachable rather than unearned.
+    if (!scoreable(key)) return
+
     const weight = weights.components[key]
     const bounded = Math.max(0, Math.min(100, raw))
     components.push({
@@ -172,13 +227,21 @@ export function scoreRestaurant(
   const platformsPresent = Object.values(balanced).filter((v) => v > 0.05).length
   const breadth = Math.min(1, platformsPresent / 3)
 
-  add(
-    'consistency',
-    (agreement * 0.55 + breadth * 0.25 + (intelligence.consistencyScore / 100) * 0.2) * 100,
-    platformsPresent <= 1
-      ? 'Evidence comes from a single platform, so consistency cannot be corroborated.'
-      : `${platformsPresent} independent sources agree within ${((1 - agreement) * 0.5).toFixed(2)} stars after normalising each platform's scale.`,
-  )
+  // Four-fifths of this component is cross-platform corroboration, so with one
+  // platform configured there is nothing to corroborate against and the number
+  // would be noise dressed as a measurement. Drop it and let the remaining
+  // components carry the weight, rather than scoring every restaurant down for
+  // a gap in *our* configuration.
+  const corroboratable = ALL_SOURCES.filter(hasEvidence).length >= 2
+  if (corroboratable) {
+    add(
+      'consistency',
+      (agreement * 0.55 + breadth * 0.25 + (intelligence.consistencyScore / 100) * 0.2) * 100,
+      platformsPresent <= 1
+        ? 'Evidence comes from a single platform, so consistency cannot be corroborated.'
+        : `${platformsPresent} independent sources agree within ${((1 - agreement) * 0.5).toFixed(2)} stars after normalising each platform's scale.`,
+    )
+  }
 
   // -- momentum -------------------------------------------------------------
 
@@ -245,7 +308,15 @@ export function scoreRestaurant(
       : 'No editorial coverage found.',
   )
 
-  const baseScore = components.reduce((a, c) => a + c.contribution, 0)
+  // Renormalise over the weight actually in play, so the score stays on a
+  // 0–100 scale whatever subset of sources is configured. With every source
+  // present this is a no-op: the weights already sum to 100.
+  const weightInPlay = components.reduce((a, c) => a + c.weight, 0)
+  const evidenceCoverage = weightInPlay / 100
+  const baseScore =
+    weightInPlay > 0
+      ? +((components.reduce((a, c) => a + c.contribution, 0) * 100) / weightInPlay).toFixed(2)
+      : 0
 
   // -- penalties ------------------------------------------------------------
 
@@ -325,6 +396,7 @@ export function scoreRestaurant(
     penalties,
     rawScore: +rawScore.toFixed(2),
     rouletteScore: +rouletteScore.toFixed(1),
+    evidenceCoverage: +evidenceCoverage.toFixed(2),
     computedAt: now.toISOString(),
   }
 }

@@ -361,18 +361,20 @@ export class PostgresStore implements Store {
     await this.query(
       `insert into restaurant_scores
          (restaurant_id, weights_version, roulette_score, base_score, raw_score,
-          components, penalties, computed_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)
+          evidence_coverage, components, penalties, computed_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        on conflict (restaurant_id, weights_version) do update set
          roulette_score = excluded.roulette_score,
          base_score = excluded.base_score,
          raw_score = excluded.raw_score,
+         evidence_coverage = excluded.evidence_coverage,
          components = excluded.components,
          penalties = excluded.penalties,
          computed_at = excluded.computed_at`,
       [
         restaurantId, s.weightsVersion, s.rouletteScore, s.baseScore, s.rawScore,
-        JSON.stringify(s.components), JSON.stringify(s.penalties), s.computedAt,
+        s.evidenceCoverage, JSON.stringify(s.components), JSON.stringify(s.penalties),
+        s.computedAt,
       ],
     )
   }
@@ -663,6 +665,9 @@ function toScore(r: Record<string, unknown>): ScoreBreakdown {
     baseScore: Number(r.base_score),
     penalties: (r.penalties ?? []) as ScoreBreakdown['penalties'],
     rawScore: Number(r.raw_score),
+    // Older rows predate the column; full coverage is the right assumption for
+    // a score computed before any component could be dropped.
+    evidenceCoverage: r.evidence_coverage == null ? 1 : Number(r.evidence_coverage),
     rouletteScore: Number(r.roulette_score),
     computedAt: toIsoDate(r.computed_at),
   }
