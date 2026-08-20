@@ -56,6 +56,12 @@ const KNOWN_CHAINS: Record<string, ChainTier> = {
   popeyes: 'global_chain', jollibee: 'global_chain', eggslut: 'global_chain',
   "dave's hot chicken": 'global_chain', 'shake shack': 'global_chain',
   spudbros: 'national_chain',
+  // South London fried-chicken and pizza operators, which a central-London
+  // sweep never surfaces — found by ingesting Peckham and Dalston.
+  morleys: 'regional_chain', chickenshop: 'regional_chain', 'perfect fried chicken': 'regional_chain',
+  // Members' clubs: real kitchens, but you cannot walk in, so recommending one
+  // is worse than useless.
+  'soho house': 'regional_chain', 'the arts club': 'regional_chain',
   // Regional (London-scale multi-site operators)
   'flat iron': 'regional_chain', homeslice: 'regional_chain', 'granger': 'regional_chain',
   'balthazar': 'regional_chain', 'german gymnasium': 'regional_chain',
