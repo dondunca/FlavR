@@ -59,9 +59,16 @@ const KNOWN_CHAINS: Record<string, ChainTier> = {
   // South London fried-chicken and pizza operators, which a central-London
   // sweep never surfaces — found by ingesting Peckham and Dalston.
   morleys: 'regional_chain', chickenshop: 'regional_chain', 'perfect fried chicken': 'regional_chain',
-  // Members' clubs: real kitchens, but you cannot walk in, so recommending one
-  // is worse than useless.
-  'soho house': 'regional_chain', 'the arts club': 'regional_chain',
+  // Members' clubs are deliberately NOT listed here. Adding "the arts club"
+  // demoted Sessions Arts Club — a genuine Clerkenwell independent — by 30
+  // points, because the needle normalises to "arts club" and those two words
+  // appear consecutively in its name. Whole-token matching does not help when
+  // the tokens really are there.
+  //
+  // The deeper error was modelling: "you cannot walk in" is a question of
+  // access, not of how many premises an operator runs. If members-only venues
+  // should be excluded, that belongs in an eligibility filter with its own
+  // evidence, not smuggled into the chain tier.
   // Regional (London-scale multi-site operators)
   'flat iron': 'regional_chain', homeslice: 'regional_chain', 'granger': 'regional_chain',
   'balthazar': 'regional_chain', 'german gymnasium': 'regional_chain',
