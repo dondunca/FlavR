@@ -1,0 +1,303 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Restaurant Roulette — "Late Edition"
+
+   An independent food magazine printed at 2am, crossed with a casino. Warm
+   ink-black newsprint, one hot chilli accent, high-contrast editorial serif
+   for the names and a technical mono for anything numeric. Grain over
+   everything so the screen reads as printed matter rather than a dashboard.
+--------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-ink: #0e0c0b;
+  --color-ink-raised: #171412;
+  --color-ink-edge: #241f1c;
+  --color-cream: #f4ede4;
+  --color-cream-dim: #b9ad9f;
+  --color-muted: #857a70;
+  --color-chilli: #ff3b14;
+  --color-chilli-deep: #c72408;
+  --color-gold: #e0a53c;
+  --color-mint: #6fd39b;
+
+  --font-display: var(--font-instrument), "Times New Roman", serif;
+  --font-ui: var(--font-archivo), system-ui, sans-serif;
+  --font-data: var(--font-dm-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --page-max: 32rem;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-cream);
+  font-family: var(--font-ui);
+  overscroll-behavior-y: none;
+}
+
+body {
+  /* Layered atmosphere: two warm pools of light bleeding in from the corners,
+     so the canvas has depth instead of reading as a flat dark rectangle. */
+  background-image:
+    radial-gradient(80rem 40rem at 15% -10%, rgba(255, 59, 20, 0.14), transparent 60%),
+    radial-gradient(60rem 40rem at 110% 10%, rgba(224, 165, 60, 0.09), transparent 55%),
+    radial-gradient(50rem 50rem at 50% 120%, rgba(255, 59, 20, 0.07), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Print grain. Sits above everything, ignores pointer events. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- typography ---------------------------------------------------------- */
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.94;
+}
+
+.eyebrow {
+  font-family: var(--font-data);
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.data {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline rule with the weight of a magazine column divider. */
+.rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-ink-edge) 12%,
+    var(--color-ink-edge) 88%,
+    transparent
+  );
+}
+
+/* --- controls ------------------------------------------------------------ */
+
+.chip {
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-ink-edge);
+  background: var(--color-ink-raised);
+  color: var(--color-cream-dim);
+  transition:
+    transform 0.12s cubic-bezier(0.2, 0, 0, 1),
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.chip:active {
+  transform: scale(0.94);
+}
+
+.chip[data-selected="true"] {
+  background: var(--color-chilli);
+  border-color: var(--color-chilli);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The one dominant CTA. Deliberately heavy: a physical button with real
+   depth that compresses into the page when pressed. */
+.cta {
+  position: relative;
+  width: 100%;
+  border-radius: 1.25rem;
+  border: none;
+  padding: 1.5rem 1rem;
+  background: linear-gradient(180deg, #ff5027, var(--color-chilli) 45%, var(--color-chilli-deep));
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.28) inset,
+    0 -2px 0 rgba(0, 0, 0, 0.3) inset,
+    0 12px 0 -2px var(--color-chilli-deep),
+    0 22px 45px -12px rgba(255, 59, 20, 0.6);
+  transition:
+    transform 0.1s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.1s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.cta:active:not(:disabled) {
+  transform: translateY(8px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.2) inset,
+    0 4px 0 -2px var(--color-chilli-deep),
+    0 8px 20px -10px rgba(255, 59, 20, 0.5);
+}
+
+.cta:disabled {
+  opacity: 0.5;
+  filter: grayscale(0.4);
+}
+
+.panel {
+  background: color-mix(in srgb, var(--color-ink-raised) 82%, transparent);
+  border: 1px solid var(--color-ink-edge);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(12px);
+}
+
+/* --- range slider -------------------------------------------------------- */
+
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2.5rem;
+  background: transparent;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-muted), var(--color-chilli));
+}
+
+.slider::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-muted), var(--color-chilli));
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.8rem;
+  border-radius: 999px;
+  background: var(--color-cream);
+  border: 4px solid var(--color-chilli);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+}
+
+.slider::-moz-range-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--color-cream);
+  border: 4px solid var(--color-chilli);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+}
+
+/* --- motion -------------------------------------------------------------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Staggered page entrance — one orchestrated reveal beats scattered fidgeting. */
+.rise {
+  animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/**
+ * Entrance animations that touch transform only, never opacity.
+ *
+ * Anything whose resting state is `opacity: 0` disappears permanently if the
+ * animation never runs — a background tab, a throttled rAF, a stalled
+ * compositor. That is survivable for decoration and unacceptable for the score,
+ * so these elements are always painted and the animation only adds movement.
+ */
+@keyframes stamp-in {
+  from {
+    transform: scale(0.45) rotate(-26deg);
+  }
+  60% {
+    transform: scale(1.08) rotate(-4deg);
+  }
+  to {
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+.stamp-in {
+  transform: rotate(-8deg);
+  animation: stamp-in 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes nudge-up {
+  from {
+    transform: translateY(9px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.nudge-up {
+  animation: nudge-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.pulse-ring {
+  animation: pulse-ring 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide scrollbars on the horizontal filter rails without losing scroll. */
+.no-bar {
+  scrollbar-width: none;
+}
+.no-bar::-webkit-scrollbar {
+  display: none;
+}

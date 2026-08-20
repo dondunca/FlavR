@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PLATFORM_PRIOR_MEAN,
+  balancePlatforms,
+  bayesianRating,
+  crossPlatformAgreement,
+  dampPopularity,
+  newRestaurantProtection,
+  normaliseWithinNeighbourhood,
+  suspiciousReviewRisk,
+} from '@/services/scoring/safeguards'
+
+describe('Bayesian shrinkage — the anti-popularity mechanism', () => {
+  /**
+   * The case the product brief calls out by name. If this ever flips, the
+   * engine has become a review-count sort and the product is dead.
+   */
+  it('ranks 4.8 from 180 reviews above 4.6 from 8,000', () => {
+    const big = bayesianRating(4.6, 8000, PLATFORM_PRIOR_MEAN.google)
+    const small = bayesianRating(4.8, 180, PLATFORM_PRIOR_MEAN.google)
+
+    expect(big).toBeCloseTo(4.597, 2)
+    expect(small).toBeCloseTo(4.65, 2)
+    expect(small).toBeGreaterThan(big)
+  })
+
+  it('shrinks a tiny sample hard toward the platform mean', () => {
+    // 5.0 from 3 reviews is not evidence of the best restaurant in London.
+    const shrunk = bayesianRating(5.0, 3, PLATFORM_PRIOR_MEAN.google)
+    expect(shrunk).toBeLessThan(4.3)
+  })
+
+  it('barely moves a large sample', () => {
+    const shrunk = bayesianRating(4.6, 50_000, PLATFORM_PRIOR_MEAN.google)
+    expect(Math.abs(shrunk - 4.6)).toBeLessThan(0.01)
+  })
+
+  it('shrinks toward each platform’s own mean, not a shared one', () => {
+    // Same rating, same volume — Yelp's lower mean must not read as worse food.
+    const google = bayesianRating(4.0, 40, PLATFORM_PRIOR_MEAN.google)
+    const yelp = bayesianRating(4.0, 40, PLATFORM_PRIOR_MEAN.yelp)
+    expect(google).toBeGreaterThan(yelp)
+  })
+})
+
+describe('dampPopularity', () => {
+  it('saturates so 8,000 reviews is not 44x more trustworthy than 180', () => {
+    const few = dampPopularity(180)
+    const many = dampPopularity(8000)
+    expect(many / few).toBeLessThan(1.6)
+    expect(many).toBeLessThanOrEqual(1)
+  })
+
+  it('returns zero confidence with no reviews', () => {
+    expect(dampPopularity(0)).toBe(0)
+  })
+})
+
+describe('normaliseWithinNeighbourhood — the tourist-volume fix', () => {
+  it('scores the same review count differently by neighbourhood', () => {
+    const coventGarden = [3000, 4500, 6000, 8000, 12000]
+    const peckham = [80, 140, 200, 320, 500]
+
+    // 400 reviews is unremarkable in Covent Garden, exceptional in Peckham.
+    const inCoventGarden = normaliseWithinNeighbourhood(400, coventGarden)
+    const inPeckham = normaliseWithinNeighbourhood(400, peckham)
+
+    expect(inCoventGarden).toBeLessThan(0.2)
+    expect(inPeckham).toBeGreaterThan(0.7)
+    // The claim that matters: identical raw volume reads as a substantially
+    // different signal depending on the neighbourhood it sits in.
+    expect(inPeckham / inCoventGarden).toBeGreaterThan(5)
+  })
+
+  it('is neutral when there is nothing to compare against', () => {
+    expect(normaliseWithinNeighbourhood(500, [])).toBe(0.5)
+  })
+})
+
+describe('newRestaurantProtection', () => {
+  it('disables volume penalties entirely for a brand-new opening', () => {
+    const result = newRestaurantProtection('2026-08-01', new Date('2026-08-12'))
+    expect(result.isNew).toBe(true)
+    expect(result.volumePenaltyMultiplier).toBeLessThan(0.05)
+  })
+
+  it('ramps penalties back to full by 18 months', () => {
+    const result = newRestaurantProtection('2024-06-01', new Date('2026-08-12'))
+    expect(result.isNew).toBe(false)
+    expect(result.volumePenaltyMultiplier).toBe(1)
+  })
+
+  it('treats unknown opening dates as established', () => {
+    expect(newRestaurantProtection(null).isNew).toBe(false)
+  })
+})
+
+describe('balancePlatforms', () => {
+  it('caps a dominant platform and redistributes to the others', () => {
+    const balanced = balancePlatforms({ google: 10, yelp: 1, reddit: 1 }, 0.5)
+    const total = Object.values(balanced).reduce((a, b) => a + b, 0)
+    expect(balanced.google / total).toBeLessThanOrEqual(0.51)
+    // The trimmed evidence is redistributed, not discarded.
+    expect(total).toBeCloseTo(12, 5)
+  })
+
+  it('leaves a single-platform case untouched', () => {
+    expect(balancePlatforms({ google: 10 })).toEqual({ google: 10 })
+  })
+})
+
+describe('crossPlatformAgreement', () => {
+  it('reports agreement when platforms concur relative to their own means', () => {
+    const agreement = crossPlatformAgreement([
+      { value: 4.6, platformMean: PLATFORM_PRIOR_MEAN.google },
+      { value: 4.1, platformMean: PLATFORM_PRIOR_MEAN.yelp },
+    ])
+    expect(agreement).toBeGreaterThan(0.9)
+  })
+
+  it('reports disagreement when they genuinely diverge', () => {
+    const agreement = crossPlatformAgreement([
+      { value: 4.8, platformMean: PLATFORM_PRIOR_MEAN.google },
+      { value: 2.9, platformMean: PLATFORM_PRIOR_MEAN.yelp },
+    ])
+    expect(agreement).toBeLessThan(0.3)
+  })
+})
+
+describe('suspiciousReviewRisk', () => {
+  it('flags a near-perfect average at scale with no dissent', () => {
+    const risk = suspiciousReviewRisk({
+      rating: 4.9,
+      reviewCount: 900,
+      reviewVelocity: 20,
+      monthsOpen: 40,
+      ratingDistributionSpread: 0.1,
+    })
+    expect(risk).toBeGreaterThan(0.6)
+  })
+
+  it('does not flag a normal well-liked restaurant', () => {
+    const risk = suspiciousReviewRisk({
+      rating: 4.5,
+      reviewCount: 600,
+      reviewVelocity: 12,
+      monthsOpen: 50,
+      ratingDistributionSpread: 0.8,
+    })
+    expect(risk).toBe(0)
+  })
+})
