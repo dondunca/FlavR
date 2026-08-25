@@ -33,9 +33,10 @@ treated as the authoritative signal. The product exists specifically to counter
 popularity bias - to surface places locals push rather than whatever ranks
 first on Google - and Reddit is the only source where that distinction is
 visible, because a comment answering "best tacos in London?" is a fundamentally
-different signal from a restaurant's own marketing. Every pick shows the
-subreddit and thread title the supporting recommendation came from, so Reddit
-is credited as the source.
+different signal from a restaurant's own marketing. Every pick quotes the
+supporting recommendations and links each one back to the original comment on
+reddit.com, so Reddit is credited as the source and receives the traffic the
+recommendation generates.
 
 The app is strictly read-only. It never posts, comments, votes, messages, or
 takes any moderation action.
@@ -70,7 +71,10 @@ Technical detail:
   cached in SQLite as one row per restaurant per source, overwritten on each
   refetch. No bulk archive, no growing corpus.
 - Display: excerpts appear only as an attributed citation in the "why this
-  restaurant" explanation, never as a browsable feed of Reddit content.
+  restaurant" explanation - at most three per restaurant, each labelled with
+  its subreddit and thread title and hyperlinked to the original comment on
+  reddit.com. Never a browsable feed of Reddit content. A mention that cannot
+  be linked back is never quoted, only counted.
 
 Explicit commitments: no resale, licensing or redistribution of Reddit data; no
 use of Reddit data to train or fine-tune any ML/AI model; no ad targeting or
