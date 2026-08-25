@@ -9,6 +9,8 @@ import {
   normaliseWithinNeighbourhood,
   suspiciousReviewRisk,
 } from '@/services/scoring/safeguards'
+import { toWhyDTO } from '@/services/presentation'
+import { makeCandidate } from './factories'
 
 describe('Bayesian shrinkage — the anti-popularity mechanism', () => {
   /**
@@ -148,5 +150,54 @@ describe('suspiciousReviewRisk', () => {
       ratingDistributionSpread: 0.8,
     })
     expect(risk).toBe(0)
+  })
+})
+
+describe('Reddit citations — the provenance guarantee', () => {
+  const mention = (permalink: string | null, score: number) => ({
+    subreddit: 'london',
+    threadTitle: 'Best tacos in London?',
+    excerpt: 'Sonora Taqueria, no contest.',
+    score,
+    createdAt: '2026-06-01',
+    organic: true,
+    sentiment: 0.9,
+    callsUnderrated: false,
+    callsOverrated: false,
+    dishes: [],
+    permalink,
+  })
+
+  const whyFor = (mentions: ReturnType<typeof mention>[]) =>
+    toWhyDTO(
+      makeCandidate('sonora', 80, {
+        restaurant: { signals: { reddit: { mentions, distinctRecommenders: mentions.length } } },
+      }),
+      null,
+    )
+
+  /**
+   * The demo corpus writes plausible-sounding excerpts that nobody ever
+   * posted. Attributing those to a real subreddit would be presenting
+   * invented words as a real person's comment, so an unlinkable mention is
+   * never quoted — it may only contribute to the counts.
+   */
+  it('never quotes a mention it cannot link back to', () => {
+    const why = whyFor([mention(null, 500)])
+    expect(why.sources.reddit?.organicMentions).toBe(1)
+    expect(why.sources.reddit?.quotes).toEqual([])
+  })
+
+  it('quotes live mentions, highest-voted first, and links to the source', () => {
+    const why = whyFor([
+      mention('https://www.reddit.com/r/london/comments/a/t/quiet/', 4),
+      mention('https://www.reddit.com/r/london/comments/a/t/loud/', 340),
+      mention(null, 999),
+    ])
+
+    expect(why.sources.reddit?.quotes.map((q) => q.permalink)).toEqual([
+      'https://www.reddit.com/r/london/comments/a/t/loud/',
+      'https://www.reddit.com/r/london/comments/a/t/quiet/',
+    ])
   })
 })

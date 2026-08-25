@@ -97,6 +97,8 @@ export function classifyMention(params: {
   createdAt: string
   isSubmissionByRestaurant: boolean
   dishVocabulary: string[]
+  /** Path on reddit.com, or null when the mention has no real thread (mock). */
+  permalink: string | null
 }): RedditMention {
   const { threadTitle, body } = params
 
@@ -118,6 +120,7 @@ export function classifyMention(params: {
     callsUnderrated: matchesAny(body, UNDERRATED_PATTERNS),
     callsOverrated: matchesAny(body, OVERRATED_PATTERNS),
     dishes: params.dishVocabulary.filter((d) => body.toLowerCase().includes(d.toLowerCase())),
+    permalink: params.permalink,
   }
 }
 
@@ -181,6 +184,7 @@ interface RedditPost {
   permalink: string
 }
 interface RedditComment {
+  id: string
   body: string
   score: number
   created_utc: number
@@ -189,6 +193,9 @@ interface RedditComment {
 
 /** How many threads to open per restaurant. Reddit allows ~100 requests/minute. */
 const MAX_THREADS = 4
+
+/** Reddit returns permalinks as site-relative paths; we display absolute ones. */
+const permalinkUrl = (path: string) => `https://www.reddit.com${path}`
 
 async function liveMentions(
   restaurant: Restaurant,
@@ -226,6 +233,7 @@ async function liveMentions(
             .toLowerCase()
             .startsWith(restaurant.name.toLowerCase()),
           dishVocabulary,
+          permalink: permalinkUrl(post.permalink),
         }),
       )
       authors.add(post.author)
@@ -255,6 +263,8 @@ async function liveMentions(
           createdAt: new Date(c.created_utc * 1000).toISOString(),
           isSubmissionByRestaurant: false,
           dishVocabulary,
+          // A comment's own anchor inside the thread, not just the thread.
+          permalink: permalinkUrl(`${thread.permalink}${c.id}/`),
         }),
       )
       authors.add(c.author)

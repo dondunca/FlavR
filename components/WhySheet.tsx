@@ -142,6 +142,30 @@ export function WhySheet({
                       </span>
                     </div>
                   )}
+                  {why.sources.reddit && why.sources.reddit.quotes.length > 0 && (
+                    <ul className="space-y-2 pt-1">
+                      {why.sources.reddit.quotes.map((q) => (
+                        <li
+                          key={q.permalink}
+                          className="border-l border-[var(--color-muted)] pl-3"
+                        >
+                          <p className="text-xs leading-relaxed text-[var(--color-cream-dim)]">
+                            &ldquo;{q.excerpt}&rdquo;
+                          </p>
+                          <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                            <a
+                              href={q.permalink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="underline underline-offset-2"
+                            >
+                              r/{q.subreddit} · {q.threadTitle}
+                            </a>
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {why.sources.editorial.length > 0 && (
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-sm text-[var(--color-cream-dim)]">Editorial</span>

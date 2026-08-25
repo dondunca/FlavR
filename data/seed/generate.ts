@@ -338,6 +338,8 @@ export function redditFor(entry: SeedEntry): RedditSignals {
       callsUnderrated: rng() < clamp(rep.love - rep.volume, 0, 1) * 0.8,
       callsOverrated: false,
       dishes: rng() < 0.65 && entry.dishes.length ? [pick(rng, entry.dishes)] : [],
+      // Demo corpus: no real thread exists, so never fabricate a URL.
+      permalink: null,
     })
   }
 
@@ -353,6 +355,8 @@ export function redditFor(entry: SeedEntry): RedditSignals {
       callsUnderrated: false,
       callsOverrated: true,
       dishes: [],
+      // Demo corpus: no real thread exists, so never fabricate a URL.
+      permalink: null,
     })
   }
 
@@ -368,6 +372,8 @@ export function redditFor(entry: SeedEntry): RedditSignals {
       callsUnderrated: false,
       callsOverrated: false,
       dishes: [],
+      // Demo corpus: no real thread exists, so never fabricate a URL.
+      permalink: null,
     })
   }
 

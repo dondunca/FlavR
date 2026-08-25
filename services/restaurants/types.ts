@@ -174,6 +174,13 @@ export interface RedditMention {
   callsOverrated: boolean
   /** Dishes named in the mention. */
   dishes: string[]
+  /**
+   * Link back to the comment or submission on Reddit, so a quote we show can
+   * be read in its original context. `null` for the demo corpus: a mock
+   * mention has no real thread behind it, and inventing a plausible reddit.com
+   * URL would present fabricated content as a real post.
+   */
+  permalink: string | null
 }
 
 export interface RedditSignals {

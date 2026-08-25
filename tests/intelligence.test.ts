@@ -7,6 +7,8 @@ import {
 } from '@/services/intelligence/textAnalysis'
 import { analyzeHeuristically } from '@/services/intelligence/reviewIntelligence'
 import { classifyMention, lexicalSentiment } from '@/services/restaurants/reddit'
+import { redditFor } from '@/data/seed/generate'
+import { LONDON_SEED } from '@/data/seed/london'
 import { makeRestaurant } from './factories'
 import type { GoogleSignals, RedditSignals } from '@/services/restaurants/types'
 
@@ -119,6 +121,7 @@ describe('Reddit mention classification', () => {
       createdAt: '2026-06-01',
       isSubmissionByRestaurant: false,
       dishVocabulary: ['al pastor'],
+      permalink: null,
     })
     expect(mention.organic).toBe(true)
     expect(mention.dishes).toContain('al pastor')
@@ -133,8 +136,27 @@ describe('Reddit mention classification', () => {
       createdAt: '2026-06-01',
       isSubmissionByRestaurant: true,
       dishVocabulary: [],
+      permalink: null,
     })
     expect(mention.organic).toBe(false)
+  })
+
+  it('carries a link back to the source thread, and never invents one', () => {
+    const live = classifyMention({
+      subreddit: 'london', threadTitle: 'Best tacos in London?',
+      body: 'Sonora Taqueria, no contest.', score: 88,
+      createdAt: '2026-06-01', isSubmissionByRestaurant: false, dishVocabulary: [],
+      permalink: 'https://www.reddit.com/r/london/comments/abc123/best_tacos/def456/',
+    })
+    expect(live.permalink).toBe(
+      'https://www.reddit.com/r/london/comments/abc123/best_tacos/def456/',
+    )
+
+    // The demo corpus has no real threads behind it. A fabricated reddit.com
+    // URL would present invented content as a real post, so it must stay null.
+    const mock = redditFor(LONDON_SEED[0])
+    expect(mock.mentions.length).toBeGreaterThan(0)
+    expect(mock.mentions.every((m) => m.permalink === null)).toBe(true)
   })
 
   it('detects underrated and overrated framing', () => {
@@ -142,11 +164,13 @@ describe('Reddit mention classification', () => {
       subreddit: 'london', threadTitle: 'Underrated restaurants in Peckham?',
       body: 'Silk Road is criminally underrated.', score: 40,
       createdAt: '2026-06-01', isSubmissionByRestaurant: false, dishVocabulary: [],
+      permalink: null,
     })
     const overrated = classifyMention({
       subreddit: 'london', threadTitle: 'Best restaurants in London?',
       body: 'Honestly it is a total tourist trap these days.', score: 12,
       createdAt: '2026-06-01', isSubmissionByRestaurant: false, dishVocabulary: [],
+      permalink: null,
     })
 
     expect(underrated.callsUnderrated).toBe(true)
@@ -229,6 +253,7 @@ describe('Heuristic analyzer', () => {
         callsUnderrated: true,
         callsOverrated: false,
         dishes: [],
+        permalink: null,
       })),
     })
 

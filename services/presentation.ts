@@ -50,7 +50,22 @@ export interface WhyDTO {
   sources: {
     google: { rating: number; reviewCount: number } | null
     yelp: { rating: number; reviewCount: number } | null
-    reddit: { organicMentions: number; distinctRecommenders: number; sentiment: number } | null
+    reddit: {
+      organicMentions: number
+      distinctRecommenders: number
+      sentiment: number
+      /**
+       * A few of the organic mentions, shown as attributed citations. Reddit
+       * is the source of the recommendation, so it gets the credit and the
+       * link — we quote, we do not republish.
+       */
+      quotes: {
+        subreddit: string
+        threadTitle: string
+        excerpt: string
+        permalink: string
+      }[]
+    } | null
     editorial: { source: string; title: string; year: number }[]
   }
   attributes: { label: string; value: number }[]
@@ -224,6 +239,21 @@ export function toWhyDTO(entry: ScoredRestaurant, taste: TasteGraph | null): Why
             organicMentions: organic.length,
             distinctRecommenders: reddit.distinctRecommenders,
             sentiment: intelligence.redditSentimentScore,
+            // Only quote mentions we can link back to. That means live Reddit
+            // data and nothing else: the demo corpus's excerpts are generated
+            // text, and showing them under an "r/london" byline would present
+            // invented words as something a real person actually posted.
+            // Highest-voted first: the mentions the community itself endorsed.
+            quotes: organic
+              .filter((m): m is typeof m & { permalink: string } => m.permalink !== null)
+              .sort((a, b) => b.score - a.score)
+              .slice(0, 3)
+              .map((m) => ({
+                subreddit: m.subreddit,
+                threadTitle: m.threadTitle,
+                excerpt: m.excerpt,
+                permalink: m.permalink,
+              })),
           }
         : null,
       editorial: (restaurant.signals.editorial?.mentions ?? []).map((m) => ({

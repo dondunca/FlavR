@@ -54,7 +54,7 @@ const KNOWN_CHAINS: Record<string, ChainTier> = {
   // Every one of these was classified "independent" on the first live ingest.
   haidilao: 'global_chain', 'din tai fung': 'global_chain', wingstop: 'global_chain',
   popeyes: 'global_chain', jollibee: 'global_chain', eggslut: 'global_chain',
-  "dave's hot chicken": 'global_chain', 'shake shack': 'global_chain',
+  "dave's hot chicken": 'global_chain',
   spudbros: 'national_chain',
   // South London fried-chicken and pizza operators, which a central-London
   // sweep never surfaces — found by ingesting Peckham and Dalston.
