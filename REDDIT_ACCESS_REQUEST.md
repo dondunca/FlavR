@@ -1,67 +1,112 @@
-# Reddit Data API — access request draft
+# Reddit Data API — access request
 
-Reddit closed self-service OAuth registration under the Responsible Builder
-Policy. New credentials now require an approved request. This file is the
-prepared answer set; paste the relevant sections into the developer request
-form linked from the r/redditdev announcement.
+Submitted through the Reddit Help "Data Access Request" ticket form:
 
-Route: **Developer** (not Researcher, not Moderator). Restaurant Roulette is a
-third-party app that reads public Reddit content; it is not an academic study
-and it does not run inside a subreddit, so Devvit does not cover the use case.
+    https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164&tf_42139884615700=api_request_type_developer_clone
+
+Role: **I'm a developer**
+Inquiry: **I'm a developer and want to build a Reddit App that does not work
+in the Devvit ecosystem.**
+
+The exact answers submitted are recorded below, field by field, so that any
+future change to the adapter can be checked against what we told Reddit.
 
 ---
 
-## Short description
+## Reddit account name
 
-Restaurant Roulette is a personal, non-commercial London restaurant picker. It
-uses Reddit as a *quality signal*, not as a content source: for a restaurant
-that has already been found via Google Places or Yelp, it checks whether real
-Londoners recommend it in public threads, and weights that above star ratings.
+_(your Reddit username, no `u/`)_
 
-The product exists to counter popularity bias — to surface places locals
-actually push rather than whatever ranks first on Google. Reddit is the only
-source where that distinction is visible, because a comment answering "best
-tacos in London?" is a different signal from a restaurant's own marketing.
+## Provide a link to source code or platform that will access the API.
 
-## What the app does with the data
+_(public GitHub repo for this project)_
 
-For each candidate restaurant:
+## What benefit/purpose will the bot/app have for Redditors?
 
-1. One search across a fixed set of London subreddits for the restaurant name.
-2. Up to four of the resulting threads opened to read comments.
-3. Each mention is classified — organic recommendation vs. self-promotion,
-   sentiment, "underrated"/"overrated" language, dishes named — and collapsed
+Restaurant Roulette is a free, non-commercial London restaurant picker. It uses
+Reddit as a quality signal rather than as a content source: for a restaurant
+already found via Google Places or Yelp, it checks whether Londoners actually
+recommend it in public threads, and weights that above star ratings.
+
+The benefit to Redditors is that the community's own recommendations are
+treated as the authoritative signal. The product exists specifically to counter
+popularity bias - to surface places locals push rather than whatever ranks
+first on Google - and Reddit is the only source where that distinction is
+visible, because a comment answering "best tacos in London?" is a fundamentally
+different signal from a restaurant's own marketing. Every pick shows the
+subreddit and thread title the supporting recommendation came from, so Reddit
+is credited as the source.
+
+The app is strictly read-only. It never posts, comments, votes, messages, or
+takes any moderation action.
+
+## Provide a detailed description of what the Bot/App will be doing on the Reddit platform.
+
+Read-only enrichment of restaurants that have already been found elsewhere.
+Reddit is never used for discovery - the adapter's `search()` function
+deliberately returns nothing, because Reddit has no geographic index. Google
+and Yelp find candidates; Reddit only tells us which of them locals actually
+push.
+
+Per restaurant lookup:
+
+1. One search request across a fixed set of five London subreddits for the
+   restaurant name.
+2. Up to four of the resulting threads opened to read comments (hard-coded
+   limit, `MAX_THREADS`).
+3. Each mention is classified - organic recommendation vs. self-promotion,
+   sentiment, "underrated"/"overrated" language, dishes named - and collapsed
    into a numeric signal that feeds the ranking.
 
-Reddit content is never republished as a feed. The UI shows a short excerpt
-(max 400 characters) with attribution to the subreddit when explaining why a
-restaurant was picked, in the same way a citation works.
+Technical detail:
 
-## Technical detail
+- Auth: OAuth2 `client_credentials` (app-only, no user login, no user data).
+- Endpoints: `GET /r/{subreddits}/search` and `GET {permalink}.json`. Nothing else.
+- Volume: max 5 requests per restaurant lookup, hobby-scale traffic, far below
+  the documented rate limit. Rate limits and `Retry-After` are respected, and
+  failures degrade to the non-Reddit scoring path rather than retrying hard.
+- User-Agent: descriptive and stable, identifying the app and its owner.
+- Storage: derived numeric signals plus short excerpts (max 400 characters),
+  cached in SQLite as one row per restaurant per source, overwritten on each
+  refetch. No bulk archive, no growing corpus.
+- Display: excerpts appear only as an attributed citation in the "why this
+  restaurant" explanation, never as a browsable feed of Reddit content.
 
-| Item | Value |
-|---|---|
-| Auth | OAuth2 `client_credentials` (app-only, no user login) |
-| Access | Read-only. No posting, commenting, voting, messaging or moderation |
-| Endpoints | `GET /r/{subreddits}/search`, `GET {permalink}.json` |
-| Subreddits | r/london, r/LondonFood, r/AskLondon, r/unitedkingdom, r/CasualUK |
-| Request volume | ≤5 requests per restaurant lookup; hobby-scale traffic, far below the ~100 req/min ceiling |
-| User-Agent | Descriptive and stable, identifying the app and contact |
-| Storage | Derived numeric signals + short excerpts cached locally (SQLite), one row per restaurant per source, overwritten on each refetch. No bulk archive or growing corpus of Reddit content |
-| Redistribution | None. Data is not resold, syndicated, or shared with third parties |
-| Model training | None. Reddit content is not used to train or fine-tune any model |
-| Ads / profiling | None. No user tracking, no ad targeting, no PII collected from Reddit |
+Explicit commitments: no resale, licensing or redistribution of Reddit data; no
+use of Reddit data to train or fine-tune any ML/AI model; no ad targeting or
+user profiling; no inference of sensitive characteristics and no attempt to
+re-identify any Redditor. Usernames are counted only to produce a "distinct
+recommenders" number and are not stored or displayed alongside content. Single
+app, single account, single use case - no parallel registrations.
 
-## Compliance notes worth stating explicitly
+## What is missing from Devvit that prevents building on that platform?
 
-- Single account, single app, single use case — no parallel registrations.
-- Usernames are counted for a distinct-recommender metric and are not stored
-  or displayed alongside content.
-- Deletions: the cached row for a restaurant is overwritten on every refetch,
-  so content removed on Reddit drops out rather than accumulating. Nothing is
-  appended to a permanent archive.
-- Rate limits and `Retry-After` are respected; failures degrade gracefully to
-  the app's non-Reddit scoring path rather than retrying aggressively.
+Devvit hosts apps that run inside Reddit and are installed to a subreddit by
+that subreddit's moderators. Restaurant Roulette is an external consumer web
+application: it has no subreddit, it would not be installed anywhere, and its
+users are people deciding where to eat in London rather than members of any
+community. There is no in-Reddit surface, UI, or moderation function for Devvit
+to host.
+
+The app also needs to read across five unaffiliated public subreddits that it
+does not own or moderate, which Devvit's per-subreddit installation model does
+not provide.
+
+In short, the only capability required is read-only search over public content
+from outside the platform, which is the one thing Devvit is not designed to do.
+If any part of this can in fact be served by Devvit, I would genuinely welcome
+being pointed at it.
+
+## What subreddits do you intend to use the bot/app in?
+
+r/london, r/LondonFood, r/AskLondon, r/unitedkingdom, r/CasualUK - read-only
+searches and comment reads only. The app is not installed in, and never posts
+to, any subreddit.
+
+## If applicable, what username will you be operating this Bot/App under?
+
+Not applicable - the app authenticates with `client_credentials` and does not
+operate under a user account.
 
 ---
 
