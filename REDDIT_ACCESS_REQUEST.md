@@ -1,5 +1,23 @@
 # Reddit Data API — access request
 
+> **Outcome: DECLINED (August 2026).**
+>
+> Reddit replied that the submission "is not in compliance with Reddit's
+> Responsible Builder Policy and/or lacks necessary details", without saying
+> which. No credentials were issued, and no Reddit code path has ever run
+> against the live API.
+>
+> The engine does not depend on this. `localLove` was rebuilt to read
+> repeat-visit and residency language out of Google review text — see
+> `textLocalLove` in `services/intelligence/reviewIntelligence.ts` — which
+> restored the component and, across 113 live restaurants, sharpened the
+> popularity correlation from -0.092 to -0.182 rather than merely patching a
+> hole.
+>
+> The adapter and this document are kept because the request can be resubmitted
+> with a stronger case later. What the application visibly lacked: a deployed
+> public URL, a published privacy policy, and a named organisation behind it.
+
 Submitted through the Reddit Help "Data Access Request" ticket form:
 
     https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164&tf_42139884615700=api_request_type_developer_clone
