@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calibrate, influentialSignals } from '@/services/scoring/restaurantScore'
 import { makeIntelligence, makeRestaurant, scoreFixture } from './factories'
-import type { GoogleSignals } from '@/services/restaurants/types'
+import type { GoogleSignals, SourceName } from '@/services/restaurants/types'
 
 function google(overrides: Partial<GoogleSignals> = {}): GoogleSignals {
   return {
@@ -299,9 +299,21 @@ describe('Scoring with only some sources configured', () => {
 
   it('drops components no configured source can evidence', () => {
     const keys = onlyGoogle().components.map((c) => c.key)
-    expect(keys).not.toContain('local_love')
     expect(keys).not.toContain('editorial')
+    // One platform cannot corroborate itself.
+    expect(keys).not.toContain('consistency')
     expect(keys).toContain('food_quality')
+  })
+
+  /**
+   * `local_love` survives a Google-only configuration on purpose. Reddit is
+   * its best evidence, not its only evidence — review text carries
+   * repeat-visit and residency language — and after Reddit refused API access
+   * for this project, dropping the component outright would have surrendered a
+   * fifth of the model permanently.
+   */
+  it('keeps local love, which review text can also evidence', () => {
+    expect(onlyGoogle().components.map((c) => c.key)).toContain('local_love')
   })
 
   it('renormalises so the score still spans 0-100', () => {
@@ -327,22 +339,32 @@ describe('Scoring with only some sources configured', () => {
   })
 
   /**
-   * The distinction that makes this safe. A configured source that simply has
-   * nothing to say about a restaurant is real evidence of obscurity and must
-   * still cost points — otherwise dropping components would quietly reward
-   * being unknown, which is the bias this engine exists to fight.
+   * The distinction that makes dropping components safe: a source we never
+   * asked is not the same as a source that answered "nothing".
+   *
+   * Adding editorial to the live list without any editorial record must pull
+   * the score down, because that zero is now earned. If absence were treated
+   * as "no data, renormalise it away", the engine would quietly reward
+   * restaurants for being uncovered — the exact bias it exists to fight.
+   *
+   * The equivalent guarantee for Reddit now lives in the analyzer, where a
+   * silent Reddit record scores far below no Reddit record at all; see
+   * intelligence.test.ts.
    */
   it('counts a live source that found nothing as a genuine zero', () => {
-    const silent = scoreFixture(
-      makeRestaurant({ signals: { google: google() } }),
-      makeIntelligence({ localLoveScore: 0 }),
-      [100, 200, 400, 800, 1600],
-      0.3,
-      ['google', 'reddit'],
-    )
+    // Both runs see the same restaurant and the same two rating platforms, so
+    // every other component is identical and `consistency` cannot flip. The
+    // only difference is whether editorial was asked.
+    const restaurant = makeRestaurant({ signals: { google: google() } })
+    const intelligence = makeIntelligence({ editorialScore: 0 })
+    const score = (liveSources: SourceName[]) =>
+      scoreFixture(restaurant, intelligence, [100, 200, 400, 800, 1600], 0.3, liveSources)
 
-    expect(silent.components.map((c) => c.key)).toContain('local_love')
-    expect(silent.components.find((c) => c.key === 'local_love')!.raw).toBe(0)
-    expect(silent.baseScore).toBeLessThan(onlyGoogle().baseScore)
+    const notAsked = score(['google', 'yelp'])
+    const askedAndSilent = score(['google', 'yelp', 'editorial'])
+
+    expect(notAsked.components.map((c) => c.key)).not.toContain('editorial')
+    expect(askedAndSilent.components.find((c) => c.key === 'editorial')!.raw).toBe(0)
+    expect(askedAndSilent.baseScore).toBeLessThan(notAsked.baseScore)
   })
 })

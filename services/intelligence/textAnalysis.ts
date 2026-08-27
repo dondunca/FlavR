@@ -220,7 +220,7 @@ export function extractPhrases(
 export type ThemeCategory =
   | 'queue' | 'value' | 'expensive' | 'service_good' | 'service_bad'
   | 'tourist' | 'hype' | 'decline' | 'inconsistent' | 'local' | 'authentic'
-  | 'portion_small' | 'atmosphere'
+  | 'portion_small' | 'atmosphere' | 'repeat_visit' | 'visitor'
 
 const CATEGORY_PATTERNS: Record<ThemeCategory, RegExp[]> = {
   queue: [
@@ -241,7 +241,58 @@ const CATEGORY_PATTERNS: Record<ThemeCategory, RegExp[]> = {
   hype: [/\boverhyped\b/i, /\ball (style|hype)\b/i, /\bstyle over substance\b/i, /\bpaying for the (scene|room|name)\b/i, /\binstagram\b/i],
   decline: [/\bgone downhill\b/i, /\bnot what it used to be\b/i, /\bused to be\b.*\bbetter\b/i, /\bsomething has slipped\b/i, /\bdeclined\b/i],
   inconsistent: [/\bhit and miss\b/i, /\binconsistent\b/i, /\bdepend(s|ing) on who\b/i, /\bvaries\b/i],
-  local: [/\bmy local\b/i, /\bwe live near/i, /\blocals?\b/i, /\bcoming (here )?for years\b/i, /\bregulars?\b/i],
+  /**
+   * Local advocacy, rebuilt to carry real weight.
+   *
+   * This used to be five patterns, one of which was a bare `/\blocals?\b/` —
+   * which fires on "locals would not eat here", the tourist-trap phrase two
+   * lines above. Local love was counting its own counter-evidence.
+   *
+   * The signal that matters is not the word "local" but evidence of *return*:
+   * someone who has been coming for years, whose kids grew up on the place,
+   * who walks there. Tourists write in the past tense about one visit.
+   */
+  local: [
+    /\b(my|our) local\b/i,
+    /\bwe live (near|round the corner|down the road|locally)\b/i,
+    /\b(round|around) the corner from (me|us|my|our)\b/i,
+    /\blocals? (know|love|swear by|rate|flock)\b/i,
+    /\bneighbourhood (gem|favourite|institution|staple)\b/i,
+    /\bin the neighbourhood\b/i,
+  ],
+
+  /**
+   * Repeat visitation, kept separate from `local` because it is the stronger
+   * claim: anyone can call somewhere their local, but "we've been coming for
+   * fifteen years" is a fact about behaviour rather than an opinion.
+   */
+  repeat_visit: [
+    /\b(been )?coming (back )?(here )?for (years|decades|ages|over \w+ years)\b/i,
+    /\b(been|go(ing)?) (here|there) (for )?(years|decades)\b/i,
+    /\b(we|i) (come|go|eat|visit)( here| there)? (every|most) (week|month|friday|saturday|sunday|weekend)\b/i,
+    /\b(regular|regulars) (here|there)\b/i,
+    /\bwe'?re regulars\b/i,
+    /\b(my|our) go[- ]to\b/i,
+    /\b(always|keep) com(e|ing) back\b/i,
+    /\bnever had a bad (meal|experience)\b/i,
+    /\b(\d+|second|third|fourth|fifth|tenth|umpteenth) time (here|weve been|i'?ve been)\b/i,
+  ],
+
+  /**
+   * The counterweight: reviews written from a visitor's perspective. Distinct
+   * from `tourist`, which is a judgement about the venue. This is about who is
+   * doing the reviewing — a restaurant reviewed largely by people passing
+   * through is being described by people who cannot compare it to anywhere
+   * else nearby.
+   */
+  visitor: [
+    /\b(while|whilst) (visiting|in london|on holiday|on a trip|sightseeing)\b/i,
+    /\bon (our|my) (trip|holiday|visit|vacation)\b/i,
+    /\bwe were staying (at|near|in)\b/i,
+    /\b(first|last) (night|day) (in|of) london\b/i,
+    /\bfrom out of town\b/i,
+    /\bbefore (our|my|the) (flight|train|show|theatre)\b/i,
+  ],
   authentic: [/\bauthentic\b/i, /\blike (in|back home)\b/i, /\btastes like home\b/i, /\bproper \w+ (food|cooking)\b/i, /\bthe real thing\b/i],
   portion_small: [/\bportions? (were |are )?(small|tiny|mean)\b/i, /\bstill hungry\b/i, /\bleft hungry\b/i],
   atmosphere: [/\batmosphere\b/i, /\bbuzz(ing|y)?\b/i, /\bcosy\b/i, /\bromantic\b/i, /\bloud\b/i, /\bcramped\b/i],

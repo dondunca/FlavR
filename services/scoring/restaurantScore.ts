@@ -113,7 +113,11 @@ const ALL_SOURCES: SourceName[] = ['google', 'yelp', 'reddit', 'editorial']
 
 const COMPONENT_EVIDENCE: Partial<Record<ComponentKey, SourceName[]>> = {
   food_quality: ['google', 'yelp'],
-  local_love: ['reddit'],
+  // Reddit is the strongest evidence here, but not the only evidence: review
+  // text carries repeat-visit and residency language that `textLocalLove`
+  // reads. Listing the review platforms keeps the component scoreable when
+  // Reddit is unavailable, rather than surrendering a fifth of the model.
+  local_love: ['reddit', 'google', 'yelp'],
   momentum: ['google', 'yelp'],
   value: ['google', 'yelp'],
   editorial: ['editorial'],
@@ -232,6 +236,12 @@ export function scoreRestaurant(
   // would be noise dressed as a measurement. Drop it and let the remaining
   // components carry the weight, rather than scoring every restaurant down for
   // a gap in *our* configuration.
+  // Any two sources, not specifically two rating platforms: `agreement`
+  // already returns a neutral 0.5 when there is only one rating to look at, so
+  // a single-rating restaurant is not inflated by it, and breadth plus the
+  // review-text consistency signal remain real measurements. Requiring two
+  // *rating* platforms instead stripped the component from the 46 demo
+  // restaurants that carry Google but no Yelp, for no gain in honesty.
   const corroboratable = ALL_SOURCES.filter(hasEvidence).length >= 2
   if (corroboratable) {
     add(

@@ -266,3 +266,117 @@ describe('Heuristic analyzer', () => {
     expect(result.summary.length).toBeGreaterThan(15)
   })
 })
+
+/**
+ * Local advocacy without Reddit.
+ *
+ * Reddit refused this project API access, and the original formula was 85%
+ * Reddit-derived — so the whole 20-point component was being dropped. These
+ * pin the review-text fallback that replaced it.
+ */
+describe('Local love from review text alone', () => {
+  const analyzeText = (reviews: string[]) =>
+    analyzeHeuristically({
+      restaurant: makeRestaurant({
+        signals: {
+          google: {
+            placeId: 'p', rating: 4.6, reviewCount: 250, priceLevel: 2,
+            reviewVelocity: 6, ratingTrend: 0,
+            recentReviews: reviews.map((text, i) => ({
+              text, rating: 5, createdAt: `2026-0${(i % 8) + 1}-01`,
+            })),
+            openingHours: null, photoUrl: null,
+          },
+        },
+      }),
+      neighbourhoodReviewCounts: [100, 200, 300, 500, 900],
+      touristIndex: 0.2,
+      chainProbability: 0.03,
+    }).localLoveScore
+
+  const REGULARS = [
+    'This is my local and I have been coming here for years.',
+    'We come every Friday, never had a bad meal.',
+    'Our go-to place, we live round the corner from here.',
+    'Regulars here for over a decade, still the best on the street.',
+    'A proper neighbourhood institution, locals know it well.',
+  ]
+
+  const VISITORS = [
+    'Went here whilst visiting London for the weekend.',
+    'Lovely spot on our trip, we were staying near Covent Garden.',
+    'Ate here before our flight home, very convenient.',
+    'First night in London and we stumbled across it.',
+    'Great stop while sightseeing around the area.',
+  ]
+
+  const NEUTRAL = [
+    'The pasta was very good and the room is pleasant.',
+    'Service was attentive and the wine list is fair.',
+    'Enjoyed the lamb, would order it again.',
+    'Nice food, reasonable prices.',
+    'Pleasant evening, no complaints.',
+  ]
+
+  it('reads regulars as strong local advocacy', () => {
+    expect(analyzeText(REGULARS)).toBeGreaterThan(70)
+  })
+
+  it('reads a visitor-written review set as weak local advocacy', () => {
+    expect(analyzeText(VISITORS)).toBeLessThan(35)
+  })
+
+  it('separates the two by a wide margin', () => {
+    expect(analyzeText(REGULARS) - analyzeText(VISITORS)).toBeGreaterThan(40)
+  })
+
+  /** Thin evidence should land near neutral, not at zero. */
+  it('stays mid-scale when reviews say nothing either way', () => {
+    const neutral = analyzeText(NEUTRAL)
+    expect(neutral).toBeGreaterThan(30)
+    expect(neutral).toBeLessThan(60)
+  })
+
+  /**
+   * The regression that the loose pattern caused: `/\blocals?\b/` matched
+   * "locals would not eat here", so the tourist-trap phrase was counted as
+   * evidence of local love.
+   */
+  it('does not read a tourist-trap complaint as local advocacy', () => {
+    const damning = analyzeText([
+      'Total tourist trap, locals would not eat here.',
+      'Full of tourists, only busy because of where it is.',
+      'Aimed at tourists, the locals would not bother.',
+      'Overpriced spot that no local would choose.',
+      'Only full because it sits next to the station.',
+    ])
+    expect(damning).toBeLessThanOrEqual(analyzeText(NEUTRAL))
+  })
+
+  /**
+   * A Reddit record that mentions the restaurant nowhere is evidence, not
+   * absence of evidence, and must score below having no Reddit record at all.
+   */
+  it('scores a silent Reddit record below no Reddit record', () => {
+    const withSilentReddit = analyzeHeuristically({
+      restaurant: makeRestaurant({
+        signals: {
+          google: {
+            placeId: 'p', rating: 4.6, reviewCount: 250, priceLevel: 2,
+            reviewVelocity: 6, ratingTrend: 0,
+            recentReviews: NEUTRAL.map((text, i) => ({
+              text, rating: 5, createdAt: `2026-0${(i % 8) + 1}-01`,
+            })),
+            openingHours: null, photoUrl: null,
+          },
+          reddit: { mentions: [], distinctRecommenders: 0 },
+        },
+      }),
+      neighbourhoodReviewCounts: [100, 200, 300, 500, 900],
+      touristIndex: 0.2,
+      chainProbability: 0.03,
+    }).localLoveScore
+
+    expect(withSilentReddit).toBeLessThan(analyzeText(NEUTRAL))
+  })
+})

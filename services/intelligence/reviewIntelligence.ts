@@ -155,12 +155,44 @@ export function analyzeHeuristically(input: IntelligenceInput): RestaurantIntell
     : 0.5
 
   const localLanguage = prevalenceOf(categories, 'local')
-  const localLove = clamp01(
-    organicVolume * 0.5 +
-      recencyBoost * 0.2 +
-      distinctRatio * 0.15 +
-      Math.min(1, localLanguage * 2) * 0.15,
+  const repeatVisit = prevalenceOf(categories, 'repeat_visit')
+  const visitorVoice = prevalenceOf(categories, 'visitor')
+
+  /**
+   * Local advocacy read from review text alone.
+   *
+   * This is the fallback when Reddit is unavailable, which for this project is
+   * the permanent state: Reddit declined API access, and the previous formula
+   * was 85% Reddit-derived, so the whole component was being dropped and 20 of
+   * the 100 points of model weight went with it.
+   *
+   * Centred at 0.4 rather than 0, because five review texts not containing the
+   * words "my local" is weak evidence of anything. Thin evidence should land
+   * near neutral and let the other components decide; only actual language —
+   * in either direction — moves it far.
+   *
+   * `repeat_visit` outweighs `local` deliberately. Calling a place your local
+   * is an opinion; "we've been coming for fifteen years" is a report of
+   * behaviour, and behaviour is what we are trying to measure.
+   */
+  const textLocalLove = clamp01(
+    0.4 +
+      Math.min(1, localLanguage * 3) * 0.3 +
+      Math.min(1, repeatVisit * 4) * 0.35 -
+      Math.min(1, visitorVoice * 2) * 0.35,
   )
+
+  // With Reddit present its organic-mention evidence dominates, because
+  // someone recommending a restaurant unprompted in a thread is a stronger
+  // signal than the same person's phrasing in a review of it.
+  const localLove = reddit
+    ? clamp01(
+        organicVolume * 0.5 +
+          recencyBoost * 0.2 +
+          distinctRatio * 0.15 +
+          Math.min(1, localLanguage * 2) * 0.15,
+      )
+    : textLocalLove
 
   // -- reddit sentiment ------------------------------------------------------
 
@@ -307,6 +339,8 @@ const CATEGORY_LABELS: Partial<Record<CategoryHit['category'], { label: string; 
   decline: { label: 'Recent reviews slipping', positive: false },
   inconsistent: { label: 'Inconsistent between visits', positive: false },
   local: { label: 'Neighbourhood regulars', positive: true },
+  repeat_visit: { label: 'People keep coming back', positive: true },
+  visitor: { label: 'Mostly reviewed by visitors', positive: false },
   authentic: { label: 'Praised as authentic', positive: true },
   portion_small: { label: 'Small portions', positive: false },
   atmosphere: { label: 'Distinctive room', positive: true },
