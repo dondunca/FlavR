@@ -29,7 +29,7 @@ export const config = {
   reddit: {
     clientId: () => env('REDDIT_CLIENT_ID'),
     clientSecret: () => env('REDDIT_CLIENT_SECRET'),
-    userAgent: () => env('REDDIT_USER_AGENT') ?? 'restaurant-roulette/0.1',
+    userAgent: () => env('REDDIT_USER_AGENT') ?? 'flavr/0.1',
     isLive: () =>
       env('REDDIT_CLIENT_ID') !== null && env('REDDIT_CLIENT_SECRET') !== null,
   },

@@ -1,14 +1,17 @@
-# Restaurant Roulette
+# Flavr
 
 One genuinely great restaurant, chosen the way a food-obsessed local would choose it.
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000 — seeds itself on first spin
-npm test         # 161 tests, real Postgres included
+npm test         # 197 tests, real Postgres included
 ```
 
 No database to install, no API keys required to run.
+
+Shipping it to the App Store is a separate build of the same codebase — see
+[IOS_RELEASE.md](IOS_RELEASE.md).
 
 ---
 
@@ -307,7 +310,7 @@ request, so a fresh deployment says so rather than hanging.
 ## Tests
 
 ```bash
-npm test     # 161 tests, ~4s
+npm test     # 197 tests, ~6s
 ```
 
 The engine's claims are assertions, not prose: the 4.6@8000 vs 4.8@180 case, the

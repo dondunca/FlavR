@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732">
+  <!--
+    Launch screen. The same mark on the same ink, sized small and centred so
+    the hand-off into the first painted frame of the web layer is invisible.
+  -->
+  <defs>
+    <radialGradient id="warm" cx="18%" cy="4%" r="85%">
+      <stop offset="0%" stop-color="#ff3b14" stop-opacity="0.16"/>
+      <stop offset="60%" stop-color="#ff3b14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="2732" height="2732" fill="#0e0c0b"/>
+  <rect width="2732" height="2732" fill="url(#warm)"/>
+  <g transform="translate(1366 1366) scale(0.78) translate(-512 -512)">
+    <circle cx="512" cy="512" r="296" fill="none" stroke="#ff3b14" stroke-width="74"/>
+    <circle cx="721" cy="303" r="52" fill="#e0a53c"/>
+    <circle cx="512" cy="512" r="30" fill="#f4ede4"/>
+  </g>
+</svg>

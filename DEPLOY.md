@@ -1,5 +1,17 @@
 # Deploying to Vercel
 
+Live at **https://flavr-london.vercel.app** (Vercel project `flavr`).
+
+Two things depend on this deployment beyond the website itself:
+
+- **The iOS app** calls `/api/spin` and `/api/feedback` from
+  `capacitor://localhost`, so those two routes send CORS headers — see
+  `next.config.ts`. They are scoped to those routes on purpose: `/api/admin`
+  has unauthenticated write paths behind it and stays same-origin only, and
+  denies by default in a production build.
+- **The privacy policy and support page** at `/privacy` and `/support` are the
+  URLs given to App Store Connect, so they have to stay publicly reachable.
+
 There are two ways to run this in production, and the right one depends on
 whether you need writes to survive.
 

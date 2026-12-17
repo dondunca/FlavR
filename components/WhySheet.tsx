@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import type { WhyDTO } from '@/services/presentation'
 
 /**
- * "Why did Roulette pick this?"
+ * "Why did Flavr pick this?"
  *
  * Shows the actual decomposition — the stored per-component contributions and
  * penalties, not a re-derivation — so the explanation cannot drift from the
@@ -45,6 +45,20 @@ function Bar({ label, value, tone = 'chilli' }: { label: string; value: number; 
   )
 }
 
+/**
+ * Marks a source row whose numbers were generated rather than fetched. The
+ * home screen carries the corpus-wide disclosure, but this sheet is where the
+ * figures are actually read, and a number is only as honest as the label next
+ * to it.
+ */
+function DemoTag() {
+  return (
+    <span className="data ml-2 rounded-full border border-[var(--color-ink-edge)] px-2 py-0.5 align-middle text-[0.6rem] uppercase tracking-wider text-[var(--color-gold)]">
+      demo
+    </span>
+  )
+}
+
 export function WhySheet({
   why,
   open,
@@ -73,7 +87,7 @@ export function WhySheet({
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 320 }}
             role="dialog"
-            aria-label="Why Roulette picked this restaurant"
+            aria-label="Why Flavr picked this restaurant"
           >
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--color-ink-edge)] bg-[var(--color-ink-raised)]/95 px-5 py-4 backdrop-blur">
               <h2 className="display text-2xl">Why this one?</h2>
@@ -86,11 +100,11 @@ export function WhySheet({
               </button>
             </div>
 
-            <div className="space-y-8 px-5 pb-12 pt-6">
+            <div className="safe-bottom space-y-8 px-5 pt-6" style={{ ["--pad-bottom" as string]: "3rem" }}>
               {/* --- headline number --- */}
               <div className="flex items-end gap-4">
                 <div>
-                  <p className="eyebrow">Roulette Score</p>
+                  <p className="eyebrow">Flavr Score</p>
                   <p className="display mt-1 text-6xl text-[var(--color-chilli)]">
                     {why.rouletteScore}
                     <span className="text-2xl text-[var(--color-muted)]">/100</span>
@@ -113,7 +127,10 @@ export function WhySheet({
                 <div className="space-y-3">
                   {why.sources.google && (
                     <div className="flex items-baseline justify-between">
-                      <span className="text-sm text-[var(--color-cream-dim)]">Google</span>
+                      <span className="text-sm text-[var(--color-cream-dim)]">
+                        Google
+                        {why.sources.google.demo && <DemoTag />}
+                      </span>
                       <span className="data text-sm">
                         {why.sources.google.rating.toFixed(1)} ★ ·{' '}
                         {why.sources.google.reviewCount.toLocaleString()} reviews
@@ -122,7 +139,10 @@ export function WhySheet({
                   )}
                   {why.sources.yelp && (
                     <div className="flex items-baseline justify-between">
-                      <span className="text-sm text-[var(--color-cream-dim)]">Yelp</span>
+                      <span className="text-sm text-[var(--color-cream-dim)]">
+                        Yelp
+                        {why.sources.yelp!.demo && <DemoTag />}
+                      </span>
                       <span className="data text-sm">
                         {why.sources.yelp.rating.toFixed(1)} ★ ·{' '}
                         {why.sources.yelp.reviewCount.toLocaleString()} reviews
@@ -131,7 +151,10 @@ export function WhySheet({
                   )}
                   {why.sources.reddit && (
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm text-[var(--color-cream-dim)]">Reddit</span>
+                      <span className="text-sm text-[var(--color-cream-dim)]">
+                        Reddit
+                        {why.sources.reddit!.demo && <DemoTag />}
+                      </span>
                       <span className="data text-right text-sm">
                         {why.sources.reddit.organicMentions} organic mention
                         {why.sources.reddit.organicMentions === 1 ? '' : 's'}

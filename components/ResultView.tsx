@@ -60,7 +60,7 @@ export function ResultView({
   return (
     <>
       {/* Transform-only entrance, so the result is never invisible. */}
-      <div className="nudge-up min-h-dvh pb-10">
+      <div className="nudge-up safe-bottom min-h-dvh" style={{ ["--pad-bottom" as string]: "2.5rem" }}>
         {/* --- cover ---------------------------------------------------- */}
         <div className="relative h-[52dvh] min-h-[340px] w-full">
           <RestaurantArt
@@ -145,7 +145,7 @@ export function ResultView({
             onClick={() => setWhyOpen(true)}
             className="mt-6 w-full rounded-2xl border border-dashed border-[var(--color-ink-edge)] py-3.5 text-sm text-[var(--color-cream-dim)] transition-colors hover:border-[var(--color-chilli)] hover:text-[var(--color-cream)]"
           >
-            Why did Roulette pick this? →
+            Why did Flavr pick this? →
           </button>
 
           {/* --- actions ------------------------------------------------ */}
@@ -215,7 +215,7 @@ export function ResultView({
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
               >
-                <p className="eyebrow mb-3">Been already? Was Roulette right?</p>
+                <p className="eyebrow mb-3">Been already? Was Flavr right?</p>
                 <div className="grid grid-cols-4 gap-2">
                   {VERDICTS.map((v) => (
                     <button
@@ -232,7 +232,7 @@ export function ResultView({
                 </div>
                 {verdict && (
                   <p className="mt-3 text-xs text-[var(--color-muted)]">
-                    Noted — that shifts what Roulette picks for you next time.
+                    Noted — that shifts what Flavr picks for you next time.
                   </p>
                 )}
               </motion.div>

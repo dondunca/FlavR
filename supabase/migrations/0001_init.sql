@@ -1,4 +1,4 @@
--- Restaurant Roulette — canonical schema (Postgres + PostGIS)
+-- Flavr — canonical schema (Postgres + PostGIS)
 --
 -- This is the source-of-truth schema. The bundled SQLite store mirrors it
 -- (see services/db/sqlite.ts) so the app runs with zero setup; switch to this

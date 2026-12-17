@@ -80,7 +80,7 @@ export async function POST(request: Request) {
   })
 }
 
-/** Returns the current taste graph — powers the "what Roulette knows" panel. */
+/** Returns the current taste graph — powers the "what Flavr knows" panel. */
 export async function GET(request: Request) {
   const userId = new URL(request.url).searchParams.get('userId')
   if (!userId) return NextResponse.json({ error: 'userId is required.' }, { status: 400 })
@@ -88,4 +88,14 @@ export async function GET(request: Request) {
   const { store } = await ensureCorpus()
   const graph = await store.getTasteGraph(userId)
   return NextResponse.json({ tasteGraph: graph })
+}
+
+/**
+ * CORS preflight. The iOS shell posts JSON from `capacitor://localhost`, which
+ * makes every call cross-origin and non-simple, so the browser sends OPTIONS
+ * first. Without a handler Next answers 405 and the real request never runs.
+ * The headers themselves come from `next.config.ts`.
+ */
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 })
 }

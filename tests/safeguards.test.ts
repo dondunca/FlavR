@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PLATFORM_PRIOR_MEAN,
   balancePlatforms,
@@ -188,7 +188,34 @@ describe('Reddit citations — the provenance guarantee', () => {
     expect(why.sources.reddit?.quotes).toEqual([])
   })
 
+  /**
+   * The leak this guards against. `permalink` arriving as `undefined` rather
+   * than `null` — a mention object built without the key at all — passed the
+   * original `!== null` test, so generated excerpts were served under real
+   * r/london and r/AskLondon bylines for real, named restaurants. Both
+   * absent-key and explicit-null have to be refused.
+   */
+  it('never quotes a mention whose permalink key is missing entirely', () => {
+    const { permalink: _dropped, ...withoutKey } = mention(null, 500)
+    const why = whyFor([withoutKey as ReturnType<typeof mention>])
+    expect(why.sources.reddit?.organicMentions).toBe(1)
+    expect(why.sources.reddit?.quotes).toEqual([])
+  })
+
+  it('never quotes anything while the Reddit adapter is not live', () => {
+    const why = whyFor([
+      mention('https://www.reddit.com/r/london/comments/a/t/loud/', 340),
+    ])
+    expect(why.sources.reddit?.quotes).toEqual([])
+  })
+
   it('quotes live mentions, highest-voted first, and links to the source', () => {
+    // Quoting is gated on the adapter being live, so the scenario this
+    // describes — real mentions carrying real permalinks — only exists with
+    // credentials present.
+    vi.stubEnv('REDDIT_CLIENT_ID', 'id')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', 'secret')
+
     const why = whyFor([
       mention('https://www.reddit.com/r/london/comments/a/t/quiet/', 4),
       mention('https://www.reddit.com/r/london/comments/a/t/loud/', 340),
@@ -199,5 +226,97 @@ describe('Reddit citations — the provenance guarantee', () => {
       'https://www.reddit.com/r/london/comments/a/t/loud/',
       'https://www.reddit.com/r/london/comments/a/t/quiet/',
     ])
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+})
+
+describe('Source labelling — generated figures are never unlabelled', () => {
+  /**
+   * The failure this guards against is a configured API key masking
+   * generated data. A Google key can be present while the corpus being
+   * served is still the snapshot, and labelling from configuration alone
+   * left invented review counts for a real, named restaurant on screen with
+   * nothing to say they were invented.
+   */
+  it('labels every source demo when the record provenance is mock, keys or not', () => {
+    vi.stubEnv('GOOGLE_PLACES_API_KEY', 'key')
+    vi.stubEnv('YELP_API_KEY', 'key')
+    vi.stubEnv('REDDIT_CLIENT_ID', 'id')
+    vi.stubEnv('REDDIT_CLIENT_SECRET', 'secret')
+
+    const why = toWhyDTO(
+      makeCandidate('sonora', 80, {
+        restaurant: {
+          provenance: 'mock',
+          signals: {
+            google: {
+              placeId: null,
+              rating: 4.6,
+              reviewCount: 3990,
+              priceLevel: 2,
+              reviewVelocity: 12,
+              ratingTrend: 0,
+              recentReviews: [],
+              openingHours: null,
+              photoUrl: null,
+            },
+            yelp: {
+              businessId: null,
+              rating: 4.3,
+              reviewCount: 349,
+              priceLevel: 2,
+              categories: [],
+              recentRating: 4.3,
+              recentReviews: [],
+            },
+            reddit: { mentions: [], distinctRecommenders: 0 },
+          },
+        },
+      }),
+      null,
+    )
+
+    expect(why.sources.google?.demo).toBe(true)
+    expect(why.sources.yelp?.demo).toBe(true)
+    expect(why.sources.reddit?.demo).toBe(true)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+})
+
+describe('Editorial citations — the provenance guarantee', () => {
+  /**
+   * An editorial citation names a real publication, and a Bib Gourmand names
+   * a real award. Without a live editorial provider those entries are
+   * generated, so publishing them would invent a credential on a named
+   * restaurant's behalf.
+   */
+  it('never cites editorial coverage while no provider is live', () => {
+    const why = toWhyDTO(
+      makeCandidate('sonora', 80, {
+        restaurant: {
+          signals: {
+            editorial: {
+              mentions: [
+                {
+                  source: 'timeout',
+                  title: 'Time Out review: Sonora',
+                  year: 2024,
+                  url: 'https://www.timeout.com/london/restaurants/sonora',
+                  sentiment: 0.9,
+                },
+              ],
+            },
+          },
+        },
+      }),
+      null,
+    )
+    expect(why.sources.editorial).toEqual([])
   })
 })

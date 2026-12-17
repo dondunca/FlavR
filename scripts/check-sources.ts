@@ -190,7 +190,7 @@ async function checkReddit(): Promise<CheckResult> {
   const name = 'Reddit'
   const id = env('REDDIT_CLIENT_ID')
   const secret = env('REDDIT_CLIENT_SECRET')
-  const agent = env('REDDIT_USER_AGENT') ?? 'restaurant-roulette/0.1'
+  const agent = env('REDDIT_USER_AGENT') ?? 'flavr/0.1'
 
   if (!id || !secret) {
     return {
@@ -302,7 +302,7 @@ async function checkAnthropic(): Promise<CheckResult> {
 // --- Report -----------------------------------------------------------------
 
 async function main() {
-  console.log(`\n${BOLD}Restaurant Roulette — data source check${RESET}\n`)
+  console.log(`\n${BOLD}Flavr — data source check${RESET}\n`)
 
   const results = await Promise.all([
     checkGoogle(),

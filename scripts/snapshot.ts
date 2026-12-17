@@ -26,10 +26,53 @@ import { config, sourceStatuses } from '@/services/config'
 import { defaultFilters } from '@/services/restaurants/types'
 import { WEIGHTS_V1 } from '@/services/scoring/weights'
 
-const OUT = resolve(process.cwd(), 'data/snapshot.json')
-const RADIUS_M = 25_000
+/**
+ * Where to write.
+ *
+ * Defaults to the committed artifact. `--out=` exists because a trial run with
+ * different settings will otherwise overwrite the real corpus with whatever it
+ * happened to produce, and the only sign is a changed file — try a new radius
+ * against a scratch path first.
+ */
+const OUT = resolve(process.cwd(), flagEarly('out') ?? 'data/snapshot.json')
+function flagEarly(name: string): string | undefined {
+  const hit = process.argv.find((a) => a.startsWith(`--${name}=`))
+  return hit?.slice(name.length + 3)
+}
+
 const withRaw = process.argv.includes('--with-raw')
 const live = process.argv.includes('--live')
+
+/**
+ * How much of London to take.
+ *
+ * The default 25km covers the whole city, which is right for the demo corpus
+ * (no request budget to spend) and wrong for a live build: discovery finds
+ * thousands of places and the budget runs out long before they are enriched,
+ * so the coherence guard below rejects the result. A live snapshot wants a
+ * radius small enough that the budget can enrich nearly everything it finds.
+ *
+ *   npm run snapshot -- --live --radius-km=4 --centre=51.5118,-0.1270
+ */
+const flag = flagEarly
+
+const RADIUS_M = Math.round(Number(flag('radius-km') ?? 25) * 1000)
+if (!Number.isFinite(RADIUS_M) || RADIUS_M <= 0) {
+  console.error(`--radius-km must be a positive number, got ${flag('radius-km')}`)
+  process.exit(1)
+}
+
+const centreFlag = flag('centre')
+const CENTRE = centreFlag
+  ? (() => {
+      const [lat, lng] = centreFlag.split(',').map(Number)
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        console.error(`--centre must be "lat,lng", got ${centreFlag}`)
+        process.exit(1)
+      }
+      return { lat, lng }
+    })()
+  : LONDON_CENTRE
 
 /**
  * Live ingestion is opt-in, and the flag exists because of a specific mistake.
@@ -54,6 +97,10 @@ if (!live) {
 async function main() {
   console.log(`\nBuilding corpus snapshot (${live ? 'LIVE' : 'demo corpus'})`)
   console.log(
+    `Area     : ${(RADIUS_M / 1000).toFixed(1)}km around ` +
+      `${CENTRE.lat.toFixed(4)}, ${CENTRE.lng.toFixed(4)}`,
+  )
+  console.log(
     `Sources  : ${sourceStatuses().map((s) => `${s.source}${s.live ? '=live' : '=mock'}`).join(' ')}`,
   )
   console.log(
@@ -67,7 +114,7 @@ async function main() {
 
   const report = await ingest(
     store,
-    { ...LONDON_CENTRE, radiusMeters: RADIUS_M },
+    { ...CENTRE, radiusMeters: RADIUS_M },
     defaultFilters(),
     // The snapshot is the whole product for a database-free deployment, so it
     // is built with the cost controls opened up rather than at demo defaults.

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!--
+    Flavr app icon.
+
+    A roulette wheel that is also a plate seen from above: one hot ring, eight
+    segment marks, a single gold ball resting where the wheel stopped. The
+    palette is the app's own - ink, chilli, gold, cream - and the warm pools of
+    light match the gradients on the web canvas, so the icon and the first
+    screen read as the same object.
+
+    Built to survive 60x60: one shape, one accent, no text, no fine detail.
+  -->
+  <defs>
+    <radialGradient id="warm" cx="18%" cy="4%" r="85%">
+      <stop offset="0%" stop-color="#ff3b14" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#ff3b14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="88%" cy="94%" r="70%">
+      <stop offset="0%" stop-color="#e0a53c" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#e0a53c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#0e0c0b"/>
+  <rect width="1024" height="1024" fill="url(#warm)"/>
+  <rect width="1024" height="1024" fill="url(#gold)"/>
+
+  <!-- the wheel -->
+  <circle cx="512" cy="512" r="296" fill="none" stroke="#ff3b14" stroke-width="74"/>
+
+  <!-- segment marks, set inside the rim -->
+  <g stroke="#f4ede4" stroke-width="15" stroke-linecap="round" opacity="0.55">
+    <line x1="740.0" y1="512.0" x2="766.0" y2="512.0"/>
+    <line x1="673.2" y1="350.8" x2="691.6" y2="332.4"/>
+    <line x1="512.0" y1="284.0" x2="512.0" y2="258.0"/>
+    <line x1="350.8" y1="350.8" x2="332.4" y2="332.4"/>
+    <line x1="284.0" y1="512.0" x2="258.0" y2="512.0"/>
+    <line x1="350.8" y1="673.2" x2="332.4" y2="691.6"/>
+    <line x1="512.0" y1="740.0" x2="512.0" y2="766.0"/>
+    <line x1="673.2" y1="673.2" x2="691.6" y2="691.6"/>
+  </g>
+
+  <!-- where it landed -->
+  <circle cx="721" cy="303" r="52" fill="#e0a53c"/>
+
+  <!-- the pivot -->
+  <circle cx="512" cy="512" r="30" fill="#f4ede4"/>
+</svg>

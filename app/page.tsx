@@ -190,14 +190,16 @@ export default function Home() {
   const demoSources = shown?.meta.sources.filter((s) => !s.live) ?? []
 
   return (
-    <main className="mx-auto max-w-[var(--page-max)] px-5 pb-16 pt-10">
+    <main className="safe-top safe-bottom mx-auto max-w-[var(--page-max)] px-5">
       {/* --- masthead --------------------------------------------------- */}
       <header className="rise">
         <p className="eyebrow">London · Late edition</p>
-        <h1 className="display mt-2 text-[clamp(3rem,15vw,4.5rem)]">
-          Restaurant
-          <br />
-          <span className="italic text-[var(--color-chilli)]">Roulette</span>
+        {/* The wordmark leans on the one letter that makes the name: the
+            chilli italic "r" is the same accent the scores and the app icon
+            use, so the masthead, the numbers and the home screen all read as
+            one object. */}
+        <h1 className="display mt-2 text-[clamp(3.5rem,18vw,5.5rem)] leading-none">
+          Flav<span className="italic text-[var(--color-chilli)]">r</span>
         </h1>
         <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-[var(--color-cream-dim)]">
           Stop scrolling. One genuinely great restaurant, picked the way a
@@ -491,17 +493,17 @@ export default function Home() {
       )}
 
       {/* --- the button -------------------------------------------------- */}
-      <div className="rise sticky bottom-5 mt-10" style={{ animationDelay: '360ms' }}>
+      <div className="rise cta-dock mt-10" style={{ animationDelay: '360ms' }}>
         <div className="relative">
           <span className="pulse-ring absolute inset-0 rounded-[1.25rem] border border-[var(--color-chilli)]" />
           <button
             onClick={() => go('roulette')}
             disabled={loading}
             className="cta"
-            aria-label="Spin the roulette and pick a restaurant"
+            aria-label="Spin and pick a restaurant"
           >
             <span className="display text-4xl tracking-tight" aria-hidden="true">
-              🎲 ROULETTE
+              🎲 SPIN
             </span>
           </button>
         </div>
@@ -527,10 +529,21 @@ export default function Home() {
             <> Currently mock: {demoSources.map((s) => s.source).join(', ')}.</>
           )}
         </p>
-        <p className="data text-[0.65rem] text-[var(--color-muted)]">
-          <a href="/admin" className="underline">
-            Engine dashboard →
+        <p className="data flex gap-4 text-[0.65rem] text-[var(--color-muted)]">
+          <a href="/privacy/" className="underline">
+            Privacy
           </a>
+          <a href="/support/" className="underline">
+            Support
+          </a>
+          {process.env.NODE_ENV !== 'production' && (
+            /* The engine dashboard has unauthenticated mutations behind it and
+               is a development tool, so it is never linked from the shipped
+               app — reachable by typing the path when you need it. */
+            <a href="/admin" className="underline">
+              Engine dashboard
+            </a>
+          )}
         </p>
       </footer>
     </main>

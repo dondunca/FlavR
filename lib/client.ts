@@ -5,6 +5,23 @@ import type { SearchFilters } from '@/services/restaurants/types'
 
 /** Browser-side helpers: identity, haptics, and the spin call. */
 
+/**
+ * Where the API lives.
+ *
+ * On the web the app is served from the same origin as its API, so a relative
+ * path is correct and `API_BASE` stays empty. Inside the iOS shell the web
+ * layer is loaded from `capacitor://localhost`, which has no API of its own —
+ * there the build bakes in the absolute origin of the deployed backend.
+ *
+ * Trailing slashes are trimmed so `${API_BASE}/api/spin` can never produce a
+ * double slash, which some CDNs treat as a different, uncached path.
+ */
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? '').replace(/\/+$/, '')
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`
+}
+
 const USER_KEY = 'roulette:user-id'
 
 /**
@@ -72,7 +89,7 @@ export async function requestSpin(params: {
   radiusMeters: number | null
   filters: SearchFilters
 }): Promise<SpinResponse> {
-  const response = await fetch('/api/spin', {
+  const response = await fetch(apiUrl('/api/spin'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId: getUserId(), ...params }),
@@ -88,7 +105,7 @@ export async function sendFeedback(
   action: string,
   phase: 'reaction' | 'visit' = 'reaction',
 ): Promise<void> {
-  await fetch('/api/feedback', {
+  await fetch(apiUrl('/api/feedback'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId: getUserId(), restaurantId, action, phase }),

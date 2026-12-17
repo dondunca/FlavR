@@ -158,3 +158,13 @@ export async function POST(request: Request) {
     },
   })
 }
+
+/**
+ * CORS preflight. The iOS shell posts JSON from `capacitor://localhost`, which
+ * makes every call cross-origin and non-simple, so the browser sends OPTIONS
+ * first. Without a handler Next answers 405 and the real request never runs.
+ * The headers themselves come from `next.config.ts`.
+ */
+export async function OPTIONS(): Promise<Response> {
+  return new Response(null, { status: 204 })
+}

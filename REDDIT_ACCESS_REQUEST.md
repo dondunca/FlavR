@@ -1,147 +1,136 @@
-# Reddit Data API — access request
+# Reddit data access — where this actually stands
 
-> **Outcome: DECLINED (August 2026).**
->
-> Reddit replied that the submission "is not in compliance with Reddit's
-> Responsible Builder Policy and/or lacks necessary details", without saying
-> which. No credentials were issued, and no Reddit code path has ever run
-> against the live API.
->
-> The engine does not depend on this. `localLove` was rebuilt to read
-> repeat-visit and residency language out of Google review text — see
-> `textLocalLove` in `services/intelligence/reviewIntelligence.ts` — which
-> restored the component and, across 113 live restaurants, sharpened the
-> popularity correlation from -0.092 to -0.182 rather than merely patching a
-> hole.
->
-> The adapter and this document are kept because the request can be resubmitted
-> with a stronger case later. What the application visibly lacked: a deployed
-> public URL, a published privacy policy, and a named organisation behind it.
+Last checked: **17 December 2026**, live on the Reddit support site.
 
-Submitted through the Reddit Help "Data Access Request" ticket form:
+## The correction
 
-    https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164&tf_42139884615700=api_request_type_developer_clone
+An earlier version of this file said the August 2026 application had been
+*declined*, and a later note said the route was *closed entirely*. Both were
+wrong, in different directions. What is true:
 
-Role: **I'm a developer**
-Inquiry: **I'm a developer and want to build a Reddit App that does not work
-in the Devvit ecosystem.**
+- The **"I'm a developer"** role the August request was filed under has been
+  **removed** from the Data Access Request form. The old deep-link parameter
+  (`api_request_type_developer_clone`) still sets a hidden field but matches no
+  selectable option, which is why the form looked broken rather than changed.
+- The form now offers two roles: **"I'm a researcher"** and **"I'm an
+  enterprise partner/commercial developer"**.
+- Choosing the enterprise role reveals a **complete, fillable application** —
+  and its own Company name field says *"Use n/a if you are an individual"*, so
+  it is **not** restricted to large companies. This is the route.
+- The **Responsible Builder Policy** (updated 16 December 2026) says all
+  developers must build on **Devvit**, and that programmatic activity outside
+  Devvit is "strictly limited to explicitly approved use cases". Applying here
+  *is* how you ask to be one of those approved cases.
 
-The exact answers submitted are recorded below, field by field, so that any
-future change to the adapter can be checked against what we told Reddit.
+**There is no free tier to sign up for.** The form's required *"What is your
+data budget?"* field offers only `< $500/month`, `$500–$5,000/month`,
+`$5,000–$100,000/month`, `$100,000+/month`. The lowest band is selected, which
+is honest for a project with no data budget, but it should be understood as
+entering a paid licensing conversation, not requesting a free key.
 
----
+## Status: SUBMITTED — 17 December 2026
 
-## Reddit account name
+Sent from the live form; Reddit confirmed with *"Your request was successfully
+submitted."* Reddit replies to **coffee@stainz.co.uk**, so the confirmation and
+any follow-up land there — watch that inbox.
 
-_(your Reddit username, no `u/`)_
+The Reddit username field turned out to be **optional** (the DOM marks it
+`required: false`, despite the visible styling), so the application went
+without it. If Reddit asks, supply it in the reply.
 
-## Provide a link to source code or platform that will access the API.
+Reddit's own wording sets expectations: *"Our team will follow up only if your
+proposal meets our criteria."* Silence is a plausible outcome. Nothing in the
+product depends on a reply — see the last section.
 
-_(public GitHub repo for this project)_
+| Field | Value |
+| --- | --- |
+| What do you need assistance with | Data Access Request |
+| Your email address | coffee@stainz.co.uk |
+| Role | I'm an enterprise partner/commercial developer |
+| Your Reddit username | *(left blank — optional)* |
+| Developer username(s) | *(left blank)* |
+| Company name | Stainz |
+| Corporate email address | coffee@stainz.co.uk |
+| Your full name | Flaviu Dunca |
+| Phone number | *(left blank, optional)* |
+| Company Website URL | https://stainz.co.uk |
+| Company size | Small (1–50 employees) |
+| What is your data budget | < $500 /month |
 
-## What benefit/purpose will the bot/app have for Redditors?
+### Your current use of Reddit data
 
-Restaurant Roulette is a free, non-commercial London restaurant picker. It uses
-Reddit as a quality signal rather than as a content source: for a restaurant
-already found via Google Places or Yelp, it checks whether Londoners actually
-recommend it in public threads, and weights that above star ratings.
+> None. We have never held Reddit API credentials, and no code has ever run
+> against the Reddit API. The integration is written but unused and is disabled
+> in production. We are asking before accessing anything, as the Responsible
+> Builder Policy requires.
 
-The benefit to Redditors is that the community's own recommendations are
-treated as the authoritative signal. The product exists specifically to counter
-popularity bias - to surface places locals push rather than whatever ranks
-first on Google - and Reddit is the only source where that distinction is
-visible, because a comment answering "best tacos in London?" is a fundamentally
-different signal from a restaurant's own marketing. Every pick quotes the
-supporting recommendations and links each one back to the original comment on
-reddit.com, so Reddit is credited as the source and receives the traffic the
-recommendation generates.
+### Company description
 
-The app is strictly read-only. It never posts, comments, votes, messages, or
-takes any moderation action.
+> Stainz is a small independent software studio based in London, United
+> Kingdom, building a portfolio of consumer mobile applications. It sells
+> nothing to business customers and operates no advertising, data-brokerage or
+> analytics business. Industry: consumer software. Location: London, UK.
+> Distribution: the Apple App Store.
 
-## Provide a detailed description of what the Bot/App will be doing on the Reddit platform.
+### Purpose of the product
 
-Read-only enrichment of restaurants that have already been found elsewhere.
-Reddit is never used for discovery - the adapter's `search()` function
-deliberately returns nothing, because Reddit has no geographic index. Google
-and Yelp find candidates; Reddit only tells us which of them locals actually
-push.
+Flavr is a free London restaurant recommender for iOS. One tap, one
+restaurant. Its purpose is to work against popularity bias: it shrinks ratings
+toward the local average when a place has few reviews, compares restaurants
+against their own neighbourhood rather than the whole city, and weighs what
+reviewers say above how many of them there are. No advertising, no
+subscription, no in-app purchase, no paid placement.
 
-Per restaurant lookup:
+### What Reddit data would deliver
 
-1. One search request across a fixed set of five London subreddits for the
-   restaurant name.
-2. Up to four of the resulting threads opened to read comments (hard-coded
-   limit, `MAX_THREADS`).
-3. Each mention is classified - organic recommendation vs. self-promotion,
-   sentiment, "underrated"/"overrated" language, dishes named - and collapsed
-   into a numeric signal that feeds the ranking.
+Corroboration, attributed and linked. Reddit is **never** used for discovery —
+the adapter's search path deliberately returns nothing, because Reddit has no
+geographic index. Google Places finds the candidates; Reddit indicates which of
+them Londoners actually recommend to each other.
 
-Technical detail:
+- **Volume:** one search across five London subreddits, at most four threads
+  read for comments. **Five requests maximum per restaurant lookup.**
+- **Auth:** OAuth2 `client_credentials` — app-only, no user login, no private data.
+- **Display:** at most three excerpts, 400 characters each, every one labelled
+  with subreddit and thread title and hyperlinked back to reddit.com. A mention
+  that cannot be linked is counted but never quoted.
+- **Commitments:** no resale or redistribution; no model training; no ad
+  targeting or profiling; no re-identification. Usernames counted only for a
+  "distinct recommenders" number, never stored beside content or displayed.
+  Rate limits and `Retry-After` respected. Read-only — never posts, votes,
+  comments, messages or moderates.
 
-- Auth: OAuth2 `client_credentials` (app-only, no user login, no user data).
-- Endpoints: `GET /r/{subreddits}/search` and `GET {permalink}.json`. Nothing else.
-- Volume: max 5 requests per restaurant lookup, hobby-scale traffic, far below
-  the documented rate limit. Rate limits and `Retry-After` are respected, and
-  failures degrade to the non-Reddit scoring path rather than retrying hard.
-- User-Agent: descriptive and stable, identifying the app and its owner.
-- Storage: derived numeric signals plus short excerpts (max 400 characters),
-  cached in SQLite as one row per restaurant per source, overwritten on each
-  refetch. No bulk archive, no growing corpus.
-- Display: excerpts appear only as an attributed citation in the "why this
-  restaurant" explanation - at most three per restaurant, each labelled with
-  its subreddit and thread title and hyperlinked to the original comment on
-  reddit.com. Never a browsable feed of Reddit content. A mention that cannot
-  be linked back is never quoted, only counted.
+### Distribution, audience, and why not Devvit
 
-Explicit commitments: no resale, licensing or redistribution of Reddit data; no
-use of Reddit data to train or fine-tune any ML/AI model; no ad targeting or
-user profiling; no inference of sensitive characteristics and no attempt to
-re-identify any Redditor. Usernames are counted only to produce a "distinct
-recommenders" number and are not stored or displayed alongside content. Single
-app, single account, single use case - no parallel registrations.
+One free iOS app plus the website. No API, no feed, no export. Hundreds to low
+thousands of users expected.
 
-## What is missing from Devvit that prevents building on that platform?
+Devvit hosts apps that run *inside* Reddit and are installed to a subreddit by
+its moderators. Flavr is an external consumer app: no subreddit, nothing to
+install, users are diners rather than community members. It needs to read
+across five unaffiliated public subreddits it neither owns nor moderates, which
+the per-subreddit installation model does not provide. The application says so
+plainly, and invites correction if Devvit does in fact cover it.
 
-Devvit hosts apps that run inside Reddit and are installed to a subreddit by
-that subreddit's moderators. Restaurant Roulette is an external consumer web
-application: it has no subreddit, it would not be installed anywhere, and its
-users are people deciding where to eat in London rather than members of any
-community. There is no in-Reddit surface, UI, or moderation function for Devvit
-to host.
+## Ticket body
 
-The app also needs to read across five unaffiliated public subreddits that it
-does not own or moderate, which Devvit's per-subreddit installation model does
-not provide.
+Zendesk auto-filled the subject as "API Access Request" and the description as
+the placeholder "Enterprise Request". The description was replaced with a real
+summary before sending, since that is the first thing a support agent reads:
+what is being asked for, that no Reddit data has ever been used, the volume and
+attribution commitments, and why Devvit does not fit — with an explicit
+invitation to be corrected or told no.
 
-In short, the only capability required is read-only search over public content
-from outside the platform, which is the one thing Devvit is not designed to do.
-If any part of this can in fact be served by Devvit, I would genuinely welcome
-being pointed at it.
+## The free alternative, still available
 
-## What subreddits do you intend to use the bot/app in?
+Modmail to **r/Devvit** costs nothing and asks the same question without a
+licensing negotiation. Not sent — worth trying if the ticket goes unanswered
+for a few weeks.
 
-r/london, r/LondonFood, r/AskLondon, r/unitedkingdom, r/CasualUK - read-only
-searches and comment reads only. The app is not installed in, and never posts
-to, any subreddit.
+## What happens if Reddit stays unavailable
 
-## If applicable, what username will you be operating this Bot/App under?
-
-Not applicable - the app authenticates with `client_credentials` and does not
-operate under a user account.
-
----
-
-## After approval
-
-Set in the environment (see DEPLOY.md):
-
-```
-REDDIT_CLIENT_ID=
-REDDIT_CLIENT_SECRET=
-REDDIT_USER_AGENT=restaurant-roulette/0.1 (by /u/<your-username>)
-```
-
-Then verify the live adapter with `npm run sources` before trusting any
-Reddit-derived score — the adapter is written against the API contract but has
-never run against real credentials.
+Nothing breaks. `localLove` was rebuilt in August to read repeat-visit and
+residency language out of Google review text, and that **improved** the
+anti-popularity correlation from −0.092 to −0.182. The scorer is evidence-aware
+and renormalises around absent sources rather than scoring them zero. Reddit is
+upside, not a dependency.

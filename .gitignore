@@ -16,6 +16,8 @@
 # next.js
 /.next/
 /out/
+# staging dir for the Capacitor static export (scripts/build-mobile.sh)
+/.next-mobile/
 
 # production
 /build

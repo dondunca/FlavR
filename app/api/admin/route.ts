@@ -17,12 +17,18 @@ import { CHAIN_TIERS, type ChainTier } from '@/services/restaurants/types'
 export const dynamic = 'force-dynamic'
 
 /**
- * Guard. When ADMIN_TOKEN is unset the dashboard is open, which is fine on
- * localhost and is why the env template flags it before deploying.
+ * Guard.
+ *
+ * This endpoint has unauthenticated write paths behind it — chain-tier and
+ * entity-resolution overrides — so it fails closed anywhere it could be
+ * reached from the internet. Leaving ADMIN_TOKEN unset opens it only in
+ * development, where the dashboard is the whole point and the server is on
+ * localhost; in a production build an unset token denies rather than allows,
+ * so forgetting to set it cannot silently publish the dashboard.
  */
 function authorised(request: Request): boolean {
   const token = config.adminToken()
-  if (!token) return true
+  if (!token) return process.env.NODE_ENV !== 'production'
   const url = new URL(request.url)
   return (
     request.headers.get('x-admin-token') === token || url.searchParams.get('token') === token

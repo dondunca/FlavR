@@ -27,9 +27,16 @@ const dmMono = DM_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Restaurant Roulette',
+  title: 'Flavr',
   description:
     'Stop deciding. One genuinely great restaurant, chosen the way a food-obsessed local would choose it.',
+  applicationName: 'Flavr',
+  appleWebApp: {
+    capable: true,
+    title: 'Flavr',
+    statusBarStyle: 'black-translucent',
+  },
+  formatDetection: { telephone: false },
 }
 
 export const viewport: Viewport = {
@@ -38,6 +45,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  // Inside the iOS shell the web layer runs edge to edge, so the safe areas
+  // have to be exposed to CSS or content slides under the notch and the home
+  // indicator.
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

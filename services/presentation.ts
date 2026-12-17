@@ -4,6 +4,8 @@ import { influentialSignals } from './scoring/restaurantScore'
 import type { SignalInfluence } from './scoring/types'
 import { explainAffinity, type TasteGraph } from './recommendation/tasteGraph'
 import { CUISINES } from './restaurants/types'
+import { config } from './config'
+import { editorialSource } from './restaurants/editorial'
 
 /**
  * Shapes engine output into what the result screen shows.
@@ -48,12 +50,14 @@ export interface WhyDTO {
   positive: SignalInfluence[]
   negative: SignalInfluence[]
   sources: {
-    google: { rating: number; reviewCount: number } | null
-    yelp: { rating: number; reviewCount: number } | null
+    google: { rating: number; reviewCount: number; demo: boolean } | null
+    yelp: { rating: number; reviewCount: number; demo: boolean } | null
     reddit: {
       organicMentions: number
       distinctRecommenders: number
       sentiment: number
+      /** True when these numbers are generated rather than fetched. */
+      demo: boolean
       /**
        * A few of the organic mentions, shown as attributed citations. Reddit
        * is the source of the recommendation, so it gets the credit and the
@@ -157,11 +161,21 @@ export function buildExplanation(entry: ScoredRestaurant): string {
   const dish = intelligence.positiveThemes.find((t) => t.dish)?.dish
   const organic = entry.restaurant.signals.reddit?.mentions.filter((m) => m.organic).length ?? 0
 
-  if (dish && organic > 0) {
+  /**
+   * Naming Reddit is only honest when the Reddit adapter is actually live.
+   * Without credentials the mentions are generated demonstration data, and a
+   * sentence asserting cross-source agreement would claim a measurement the
+   * app has not made — exactly the sort of unsupported claim App Review reads
+   * as misleading, and a third-party brand we have no standing to invoke.
+   * The dish itself comes from review text, so that half still holds.
+   */
+  const namesReddit = organic > 0 && config.reddit.isLive()
+
+  if (dish && namesReddit) {
     parts.push(`Locals repeatedly recommend the ${dish}, and it scores unusually well across Google and Reddit.`)
   } else if (dish) {
     parts.push(`Reviewers keep coming back to the ${dish}.`)
-  } else if (organic > 0) {
+  } else if (namesReddit) {
     parts.push('Recommended organically by locals rather than by press.')
   } else if (intelligence.valueScore >= 75) {
     parts.push('Consistently described as strong value for the cooking.')
@@ -210,6 +224,7 @@ export function toResultDTO(entry: ScoredRestaurant, displayScore?: number): Res
 export function toWhyDTO(entry: ScoredRestaurant, taste: TasteGraph | null): WhyDTO {
   const { restaurant, intelligence, score } = entry
   const { positive, negative } = influentialSignals(score)
+  const isDemo = restaurant.provenance === 'mock'
   const reddit = restaurant.signals.reddit
   const organic = reddit?.mentions.filter((m) => m.organic) ?? []
 
@@ -225,27 +240,56 @@ export function toWhyDTO(entry: ScoredRestaurant, taste: TasteGraph | null): Why
     positive: positive.slice(0, 4),
     negative: negative.slice(0, 4),
     sources: {
+      // Each row carries whether it was actually fetched. The home screen
+      // discloses the corpus as a whole, but this sheet is where the figures
+      // are read closely, so the label has to travel with them.
+      //
+      // Liveness is taken from the record's own provenance stamp first and
+      // the adapter's configuration second. Configuration alone is not
+      // enough: a Google key can be present while the corpus being served is
+      // still the generated snapshot, which would leave invented review
+      // counts for a real, named restaurant sitting on the screen unlabelled.
+      //
+      // `provenance` is the aggregate across contributing sources, so this
+      // over-labels rather than under-labels when one source is live and
+      // another is not. That is the safe direction for the error to run.
       google: restaurant.signals.google
         ? {
             rating: restaurant.signals.google.rating,
             reviewCount: restaurant.signals.google.reviewCount,
+            demo: isDemo || !config.google.isLive(),
           }
         : null,
       yelp: restaurant.signals.yelp
-        ? { rating: restaurant.signals.yelp.rating, reviewCount: restaurant.signals.yelp.reviewCount }
+        ? {
+            rating: restaurant.signals.yelp.rating,
+            reviewCount: restaurant.signals.yelp.reviewCount,
+            demo: isDemo || !config.yelp.isLive(),
+          }
         : null,
       reddit: reddit
         ? {
             organicMentions: organic.length,
             distinctRecommenders: reddit.distinctRecommenders,
             sentiment: intelligence.redditSentimentScore,
-            // Only quote mentions we can link back to. That means live Reddit
-            // data and nothing else: the demo corpus's excerpts are generated
-            // text, and showing them under an "r/london" byline would present
-            // invented words as something a real person actually posted.
+            demo: isDemo || !config.reddit.isLive(),
+            // Only quote mentions we can link back to a real thread. The
+            // demo corpus's excerpts are generated text, and showing them
+            // under an "r/london" byline would present invented words as
+            // something a real person actually posted about a real business.
+            //
+            // The test is positive — the adapter must be live AND the mention
+            // must carry a reddit.com permalink — rather than "permalink is
+            // not null". A missing key is `undefined`, which passes a `!==
+            // null` check, so the negative form let generated quotes through
+            // and shipped them under real subreddit names.
+            //
             // Highest-voted first: the mentions the community itself endorsed.
-            quotes: organic
-              .filter((m): m is typeof m & { permalink: string } => m.permalink !== null)
+            quotes: (config.reddit.isLive() ? organic : [])
+              .filter((m): m is typeof m & { permalink: string } =>
+                typeof m.permalink === 'string' &&
+                m.permalink.startsWith('https://www.reddit.com/'),
+              )
               .sort((a, b) => b.score - a.score)
               .slice(0, 3)
               .map((m) => ({
@@ -256,7 +300,15 @@ export function toWhyDTO(entry: ScoredRestaurant, taste: TasteGraph | null): Why
               })),
           }
         : null,
-      editorial: (restaurant.signals.editorial?.mentions ?? []).map((m) => ({
+      // Same rule as the Reddit quotes. An editorial citation names a real
+      // publication and, in the case of a Bib Gourmand, a real award. Without
+      // a live editorial provider those entries are generated, so asserting
+      // them about a named restaurant would be inventing a credential on that
+      // business's behalf.
+      editorial: (editorialSource.isLive()
+        ? (restaurant.signals.editorial?.mentions ?? [])
+        : []
+      ).map((m) => ({
         source: m.source, title: m.title, year: m.year,
       })),
     },

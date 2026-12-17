@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Restaurant Roulette — "Late Edition"
+   Flavr — "Late Edition"
 
    An independent food magazine printed at 2am, crossed with a casino. Warm
    ink-black newsprint, one hot chilli accent, high-contrast editorial serif
@@ -300,4 +300,111 @@ body::after {
 }
 .no-bar::-webkit-scrollbar {
   display: none;
+}
+
+/* --- legal & support prose ------------------------------------------------
+   The privacy policy and support page are long-form reading rather than app
+   surface, so they get real paragraph rhythm instead of the tight interface
+   spacing used everywhere else.
+-------------------------------------------------------------------------- */
+
+.legal h2 {
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-chilli);
+}
+
+.legal h3 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: var(--color-cream);
+}
+
+.legal p {
+  margin-bottom: 1rem;
+}
+
+.legal ul {
+  margin-bottom: 1rem;
+  padding-left: 1.1rem;
+  list-style: none;
+}
+
+.legal li {
+  position: relative;
+  margin-bottom: 0.45rem;
+}
+
+.legal li::before {
+  content: "—";
+  position: absolute;
+  left: -1.1rem;
+  color: var(--color-muted);
+}
+
+.legal strong {
+  color: var(--color-cream);
+  font-weight: 600;
+}
+
+.legal a {
+  color: var(--color-chilli);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.legal code {
+  font-family: var(--font-data);
+  font-size: 0.85em;
+  color: var(--color-gold);
+}
+
+/* --- safe areas ------------------------------------------------------
+   The iOS shell runs with `viewport-fit=cover` and Capacitor's
+   `contentInset: 'never'`, so the webview hands the document the entire
+   screen and the CSS — not the native layer — has to keep content clear of
+   the Dynamic Island and the home indicator. Without this the masthead sits
+   underneath the island on every notched iPhone.
+
+   The inset is added to the padding the layout already wanted rather than
+   replacing it, so each shell keeps its own rhythm; override `--pad-top` or
+   `--pad-bottom` where that rhythm differs. In a browser both insets resolve
+   to 0px, which makes these classes correct on the web too. */
+.safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--pad-top, 2.5rem));
+}
+
+.safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--pad-bottom, 4rem));
+}
+
+/* --- the spin dock ---------------------------------------------------
+   The primary call to action sticks to the bottom of the viewport so it is
+   reachable no matter how far down the neighbourhood lists the reader has
+   gone. Two things follow from that.
+
+   It has to clear the home indicator, so the offset carries the bottom
+   safe-area inset rather than a bare 1.25rem.
+
+   And because it floats over live content, it needs a scrim. Without one the
+   chip rows behind it are sliced mid-row and the screen reads as a rendering
+   fault instead of a deliberate floating control. The gradient bleeds past
+   the page gutter via negative margins so the fade reaches both screen
+   edges, and the padding above it is what gives the fade room to happen. */
+.cta-dock {
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+  padding-top: 3rem;
+  background: linear-gradient(to bottom, transparent, var(--color-ink) 3rem);
 }
