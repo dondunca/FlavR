@@ -243,3 +243,33 @@ The privacy section is filled but **not published**. Publishing asserts the
 answers are accurate and compliant, which is the account holder's assertion to
 make, so it is left for Flaviu. Apple will not accept a submission until it is
 published.
+
+## Uploading a build without an API key
+
+`altool` needs an App Store Connect API key or an app-specific password, and
+Transporter is not installed. Neither is necessary. `xcodebuild` can upload
+using the account Xcode is already signed in to, by changing one key in the
+export options:
+
+```
+<key>destination</key><string>upload</string>
+```
+
+Then:
+
+```
+xcodebuild -exportArchive \
+  -archivePath ~/Library/Developer/Xcode/Archives/<date>/Flavr.xcarchive \
+  -exportPath upload-out \
+  -exportOptionsPlist UploadOptions.plist \
+  -allowProvisioningUpdates
+```
+
+It signs the unsigned archive on the way out, so the archive-unsigned pattern
+in `IOS_RELEASE.md` still holds. Build 1.0 (1) went up this way on
+2026-12-22 at 19:46 and took about eight minutes, most of it Apple's
+analysis step. Expect no progress output until it finishes.
+
+One warning came back and is worth acting on before April 2027: the app was
+built with the iOS 26.5 SDK, and from then Apple requires the iOS 27 SDK,
+which means Xcode 27.
