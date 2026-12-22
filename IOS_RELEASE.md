@@ -198,3 +198,42 @@ Three guards enforce it, all covered by `tests/safeguards.test.ts`:
 
 Replacing the corpus with live data (step 4 above) is what retires the labels.
 Until then they are the thing that keeps the listing honest.
+
+## Signing
+
+Team **Stainz ltd — `LQ5XQ86UDR`** (company). There is also a free
+"Flaviu Dunca (Personal Team)" — `S5EDD7U6QL` — on this Mac. It cannot reach
+the App Store, so check `DEVELOPMENT_TEAM` if a build ever signs with it.
+
+Two things in the Capacitor template fought the archive:
+
+- `CODE_SIGN_IDENTITY = "iPhone Developer"` was pinned at project level. With
+  automatic signing that forces the development path, and pinning
+  `"Apple Distribution"` instead just trades it for a conflicting-settings
+  error. The Release pin is removed; automatic signing decides.
+- `xcodebuild archive` still asks for a *development* profile, which needs at
+  least one registered device. The team has none, and registering a phone to
+  ship to the App Store is backwards.
+
+So the archive is built unsigned and the **export** signs it. Distribution
+profiles need no devices, which is what makes this work:
+
+```sh
+xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath Flavr.xcarchive archive \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+xcodebuild -exportArchive -archivePath Flavr.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath export \
+  -allowProvisioningUpdates
+```
+
+`ExportOptions.plist` uses `method = app-store-connect`,
+`teamID = LQ5XQ86UDR`, `signingStyle = automatic`.
+
+Verify before uploading — the authority must say Stainz and `get-task-allow`
+must be false, or it is a debug build wearing a release name:
+
+```sh
+codesign -dvv Payload/App.app        # Apple Distribution: Stainz ltd
+```
