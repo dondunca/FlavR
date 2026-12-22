@@ -237,3 +237,22 @@ must be false, or it is a debug build wearing a release name:
 ```sh
 codesign -dvv Payload/App.app        # Apple Distribution: Stainz ltd
 ```
+
+## Screenshot sizes
+
+App Store Connect no longer takes 6.9" (1320 × 2868) as the iPhone set. The
+only iPhone slot is now **"iPhone with Dynamic Island (medium display)"**,
+covering 6.1" and 6.3", and it accepts **1206 × 2622** or 1179 × 2556. A
+1320 × 2868 upload is rejected outright with "File dimensions are invalid".
+
+Apple scales that one set down to every smaller iPhone, so a single size is
+enough. `design/screenshots/6.3/` holds the uploaded set, derived from the
+6.9" captures:
+
+```sh
+sips -z 2622 1206 01-home-1320x2868.png --out 6.3/01-home-1206x2622.png
+```
+
+The aspect ratios differ by 0.06% (0.46025 vs 0.45996), which is why the
+rescale is safe. Capturing natively at 402 × 874 CSS pixels at 3x would be
+sharper if the listing ever needs it.
