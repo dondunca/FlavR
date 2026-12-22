@@ -210,3 +210,36 @@ xcrun simctl io booted screenshot --type=png shot.png
 3. Create the App Store Connect record with the fields above.
 4. Upload the build, attach the screenshots, answer privacy and age rating.
 5. Submit.
+
+## Content rights
+
+Answered **No** — the app does not contain, show, or access third-party
+content. True for v1, which ships the demo corpus: no Google review text, no
+Reddit quotes, no third-party images. Restaurant names are factual business
+names, not licensed content.
+
+**This flips to Yes** the day the live Google adapter is switched on, because
+the app would then display Google's ratings and review counts. Change the
+answer before shipping that build.
+
+## What is set in App Store Connect
+
+App ID 6850753563. Recorded 2026-12-22 so the next version does not have to
+rediscover it.
+
+| Section | Value |
+|---|---|
+| Age rating | 4+ (172 countries; Brazil AL, Korea ALL, Vietnam 00+) |
+| Content rights | No third-party content |
+| Export compliance | Not asked — `ITSAppUsesNonExemptEncryption` is false |
+| Privacy data types | Precise Location, User ID, Product Interaction |
+| ...all three | Not linked to identity, no tracking |
+| Location + User ID | App Functionality |
+| Product Interaction | App Functionality + Product Personalisation |
+| Availability | United Kingdom only |
+| Price | Free |
+
+The privacy section is filled but **not published**. Publishing asserts the
+answers are accurate and compliant, which is the account holder's assertion to
+make, so it is left for Flaviu. Apple will not accept a submission until it is
+published.
