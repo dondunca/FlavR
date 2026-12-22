@@ -8,8 +8,8 @@ and are checked by `scripts/check-appstore.ts`.
 
 | Field | Value |
 | --- | --- |
-| Name | `Flavr` |
-| Subtitle | `Picked by locals, not by ads` |
+| Name | `Flavr: Where to Eat in London` |
+| Subtitle | `Local restaurant picks, no ads` |
 | Bundle ID | `com.flavlab.flavr` |
 | SKU | `flavr-ios-001` |
 | Primary category | Food & Drink |
@@ -19,9 +19,9 @@ and are checked by `scripts/check-appstore.ts`.
 | Availability | United Kingdom first. The corpus is London-only, so a worldwide release would ship an app that returns nothing for most of its audience. |
 | Copyright | `2026 Stainz` |
 
-If `Flavr` is already taken, the fallback is `Flavr — London` (15 characters).
-The name has to be unique across the whole App Store, not just the category,
-so check it in App Store Connect before building the record around it.
+If that exact name is taken, the fallback is `Flavr — London Restaurants`.
+The name must be unique across the whole App Store, not just the category, so
+check it in App Store Connect before building the record around it.
 
 ## URLs
 
@@ -96,12 +96,24 @@ London only for now.
 
 ## Keywords
 
-100 characters, comma separated, no spaces after commas. Do not repeat the app
-name or the category — Apple already indexes both, so repeating them wastes the
-budget.
+Apple indexes **name + subtitle + keywords as a single pool** and recombines
+words across them into phrases. Three consequences drive every choice below.
+
+A word spent twice is a word wasted. Nothing here repeats `flavr`, `where`,
+`eat`, `london`, `local`, `restaurant`, `picks` or `ads`, because the name and
+subtitle already own them — and both of those fields are weighted more heavily
+than this one.
+
+Singulars only. Apple stems, so `restaurant` already matches `restaurants`.
+Spelling the plural out buys nothing and costs a character.
+
+No spaces after the commas, no category name, no `app` and no `free`. The
+first wastes one character per keyword; the rest are already indexed or carry
+no search intent. `scripts/check-appstore.ts` fails the build on all of these.
+
 
 ```
-restaurant,london,food,dinner,where,eat,local,independent,hidden,gem,review,decide,pick,nearby
+food,dinner,lunch,dining,guide,finder,discover,hidden,gem,independent,cuisine,decide,nearby,bistro
 ```
 
 ## What's New
